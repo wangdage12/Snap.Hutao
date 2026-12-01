@@ -19,6 +19,9 @@ namespace Snap.Hutao.Web.Hoyolab.Passport;
 [HttpClient(HttpClientConfiguration.XRpc2)]
 internal sealed partial class PassportClient : IPassportClient
 {
+    // Keep in sync with miHoYo passport SDK used by exchange clients (TRSS / MihoyoBBSTools).
+    private const string PassportSdkVersion = "2.44.0";
+
     private readonly IHttpRequestMessageBuilderFactory httpRequestMessageBuilderFactory;
     [FromKeyed(ApiEndpointsKind.Chinese)]
     private readonly IApiEndpoints apiEndpoints;
@@ -27,33 +30,73 @@ internal sealed partial class PassportClient : IPassportClient
     [GeneratedConstructor]
     public partial PassportClient(IServiceProvider serviceProvider, HttpClient httpClient);
 
+    private static class DestinationTokenType
+    {
+        public const int SToken = 1;
+        public const int LToken = 2;
+        public const int CookieToken = 4;
+    }
+
     public async ValueTask<Response<UidCookieToken>> GetCookieAccountInfoBySTokenAsync(User user, CancellationToken token = default)
     {
-        HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
-            .SetRequestUri(apiEndpoints.AccountGetCookieTokenBySToken())
-            .SetUserCookieAndFpHeader(user, CookieType.SToken)
-            .Get();
+        // Old getCookieAccountInfoBySToken returns -464 for App/HYP SToken since 2026-11.
+        // Use ma-cn-session/app/exchange (dst_token_type=4) instead.
+        Response<TokenExchangeResult> exchangeResponse = await ExchangeTokenAsync(user, DestinationTokenType.CookieToken, token).ConfigureAwait(false);
+        if (exchangeResponse.Data?.Token is not { Token: { Length: > 0 } cookieToken })
+        {
+            return Response.Response.CloneReturnCodeAndMessage<UidCookieToken, TokenExchangeResult>(exchangeResponse);
+        }
 
-        await builder.SignDataAsync(DataSignAlgorithmVersion.Gen2, SaltType.PROD, true).ConfigureAwait(false);
-
-        Response<UidCookieToken>? resp = await builder
-            .SendAsync<Response<UidCookieToken>>(httpClient, token)
-            .ConfigureAwait(false);
-
-        return Response.Response.DefaultIfNull(resp);
+        return new(exchangeResponse.ReturnCode, exchangeResponse.Message, new UidCookieToken
+        {
+            Uid = user.Aid ?? string.Empty,
+            CookieToken = cookieToken,
+        });
     }
 
     public async ValueTask<Response<LTokenWrapper>> GetLTokenBySTokenAsync(User user, CancellationToken token = default)
     {
+        // Old getLTokenBySToken returns 1002 for App/HYP SToken since 2026-11.
+        // Use ma-cn-session/app/exchange (dst_token_type=2) instead.
+        Response<TokenExchangeResult> exchangeResponse = await ExchangeTokenAsync(user, DestinationTokenType.LToken, token).ConfigureAwait(false);
+        if (exchangeResponse.Data?.Token is not { Token: { Length: > 0 } lToken })
+        {
+            return Response.Response.CloneReturnCodeAndMessage<LTokenWrapper, TokenExchangeResult>(exchangeResponse);
+        }
+
+        return new(exchangeResponse.ReturnCode, exchangeResponse.Message, new LTokenWrapper
+        {
+            LToken = lToken,
+        });
+    }
+
+    private async ValueTask<Response<TokenExchangeResult>> ExchangeTokenAsync(User user, int destinationTokenType, CancellationToken token)
+    {
+        string? sToken = user.SToken?.GetValueOrDefault(Cookie.STOKEN);
+        ArgumentException.ThrowIfNullOrEmpty(sToken);
+        ArgumentException.ThrowIfNullOrEmpty(user.Mid);
+
+        TokenExchangeRequest data = new()
+        {
+            DestinationTokenType = destinationTokenType,
+            SourceToken = new TokenWrapper
+            {
+                TokenType = DestinationTokenType.SToken,
+                Token = sToken,
+            },
+            Mid = user.Mid,
+        };
+
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
-            .SetRequestUri(apiEndpoints.AccountGetLTokenBySToken())
-            .SetUserCookieAndFpHeader(user, CookieType.SToken)
-            .Get();
+            .SetRequestUri(apiEndpoints.AccountExchangeToken())
+            .SetHeader("x-rpc-sdk_version", PassportSdkVersion)
+            .SetHeader("x-rpc-account_version", PassportSdkVersion)
+            .PostJson(data);
 
         await builder.SignDataAsync(DataSignAlgorithmVersion.Gen2, SaltType.PROD, true).ConfigureAwait(false);
 
-        Response<LTokenWrapper>? resp = await builder
-            .SendAsync<Response<LTokenWrapper>>(httpClient, token)
+        Response<TokenExchangeResult>? resp = await builder
+            .SendAsync<Response<TokenExchangeResult>>(httpClient, token)
             .ConfigureAwait(false);
 
         return Response.Response.DefaultIfNull(resp);

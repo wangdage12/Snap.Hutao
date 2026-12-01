@@ -108,14 +108,26 @@ internal class MiHoYoJSBridge
     {
         ArgumentNullException.ThrowIfNull(userAndUid.User.LToken);
 
+        Dictionary<string, string> data = new()
+        {
+            [Cookie.LTUID] = userAndUid.User.LToken[Cookie.LTUID],
+            [Cookie.LTOKEN] = userAndUid.User.LToken[Cookie.LTOKEN],
+            [Cookie.LOGIN_TICKET] = string.Empty,
+        };
+
+        if (userAndUid.User.LToken.TryGetValue(Cookie.LTOKEN_V2, out string? lTokenV2))
+        {
+            data[Cookie.LTOKEN_V2] = lTokenV2;
+            data[Cookie.LTUID_V2] = userAndUid.User.LToken.GetValueOrDefault(Cookie.LTUID_V2) ?? userAndUid.User.LToken[Cookie.LTUID];
+            if (userAndUid.User.LToken.TryGetValue(Cookie.LTMID_V2, out string? ltMidV2))
+            {
+                data[Cookie.LTMID_V2] = ltMidV2;
+            }
+        }
+
         IJsBridgeResult result = new JsResult<Dictionary<string, string>>()
         {
-            Data = new()
-            {
-                [Cookie.LTUID] = userAndUid.User.LToken[Cookie.LTUID],
-                [Cookie.LTOKEN] = userAndUid.User.LToken[Cookie.LTOKEN],
-                [Cookie.LOGIN_TICKET] = string.Empty,
-            },
+            Data = data,
         };
 
         return ValueTask.FromResult(result);
@@ -134,12 +146,19 @@ internal class MiHoYoJSBridge
         coreWebView2.SetCookie(userAndUid.User.CookieToken, userAndUid.User.LToken);
 
         ArgumentNullException.ThrowIfNull(userAndUid.User.CookieToken);
+        Dictionary<string, string> data = new()
+        {
+            [Cookie.COOKIE_TOKEN] = userAndUid.User.CookieToken[Cookie.COOKIE_TOKEN],
+        };
+
+        if (userAndUid.User.CookieToken.TryGetValue(Cookie.COOKIE_TOKEN_V2, out string? cookieTokenV2))
+        {
+            data[Cookie.COOKIE_TOKEN_V2] = cookieTokenV2;
+        }
+
         return new JsResult<Dictionary<string, string>>()
         {
-            Data = new()
-            {
-                [Cookie.COOKIE_TOKEN] = userAndUid.User.CookieToken[Cookie.COOKIE_TOKEN],
-            },
+            Data = data,
         };
     }
 

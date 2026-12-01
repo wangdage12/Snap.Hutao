@@ -85,11 +85,7 @@ internal sealed partial class UserInitializationService : IUserInitializationSer
 
         if (ResponseValidator.TryValidate(lTokenResponse, serviceProvider, out LTokenWrapper? wrapper))
         {
-            user.LToken = new()
-            {
-                [Cookie.LTUID] = user.Entity.Aid ?? string.Empty,
-                [Cookie.LTOKEN] = wrapper.LToken,
-            };
+            user.LToken = Cookie.FromLToken(user.Entity.Aid ?? string.Empty, user.Entity.Mid, wrapper.LToken);
             return true;
         }
 
@@ -116,11 +112,7 @@ internal sealed partial class UserInitializationService : IUserInitializationSer
 
         if (ResponseValidator.TryValidate(cookieTokenResponse, serviceProvider, out UidCookieToken? uidCookieToken))
         {
-            user.CookieToken = new()
-            {
-                [Cookie.ACCOUNT_ID] = user.Entity.Aid ?? string.Empty,
-                [Cookie.COOKIE_TOKEN] = uidCookieToken.CookieToken,
-            };
+            user.CookieToken = Cookie.FromCookieToken(user.Entity.Aid ?? string.Empty, user.Entity.Mid, uidCookieToken.CookieToken);
 
             user.Entity.CookieTokenLastUpdateTime = DateTimeOffset.UtcNow;
             user.NeedDbUpdateAfterResume = true;

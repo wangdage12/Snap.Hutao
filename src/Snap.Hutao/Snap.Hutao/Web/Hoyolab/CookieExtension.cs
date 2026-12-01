@@ -22,12 +22,67 @@ internal static class CookieExtension
 
         public bool TryGetLToken([NotNullWhen(true)] out Cookie? cookie)
         {
-            return source.TryGetValuesToCookie([Cookie.LTOKEN, Cookie.LTUID], out cookie);
+            if (source.TryGetValuesToCookie([Cookie.LTOKEN, Cookie.LTUID], out cookie))
+            {
+                return true;
+            }
+
+            if (!source.TryGetValue(Cookie.LTOKEN_V2, out string? lToken))
+            {
+                cookie = default;
+                return false;
+            }
+
+            string? aid = source.GetValueOrDefault(Cookie.LTUID_V2)
+                ?? source.GetValueOrDefault(Cookie.LTUID)
+                ?? source.GetValueOrDefault(Cookie.ACCOUNT_ID_V2)
+                ?? source.GetValueOrDefault(Cookie.ACCOUNT_ID)
+                ?? source.GetValueOrDefault(Cookie.STUID);
+
+            if (string.IsNullOrEmpty(aid))
+            {
+                cookie = default;
+                return false;
+            }
+
+            string? mid = source.GetValueOrDefault(Cookie.LTMID_V2)
+                ?? source.GetValueOrDefault(Cookie.ACCOUNT_MID_V2)
+                ?? source.GetValueOrDefault(Cookie.MID);
+
+            cookie = Cookie.FromLToken(aid, mid, lToken);
+            return true;
         }
 
         public bool TryGetCookieToken([NotNullWhen(true)] out Cookie? cookie)
         {
-            return source.TryGetValuesToCookie([Cookie.ACCOUNT_ID, Cookie.COOKIE_TOKEN], out cookie);
+            if (source.TryGetValuesToCookie([Cookie.ACCOUNT_ID, Cookie.COOKIE_TOKEN], out cookie))
+            {
+                return true;
+            }
+
+            if (!source.TryGetValue(Cookie.COOKIE_TOKEN_V2, out string? cookieToken))
+            {
+                cookie = default;
+                return false;
+            }
+
+            string? aid = source.GetValueOrDefault(Cookie.ACCOUNT_ID_V2)
+                ?? source.GetValueOrDefault(Cookie.ACCOUNT_ID)
+                ?? source.GetValueOrDefault(Cookie.LTUID_V2)
+                ?? source.GetValueOrDefault(Cookie.LTUID)
+                ?? source.GetValueOrDefault(Cookie.STUID);
+
+            if (string.IsNullOrEmpty(aid))
+            {
+                cookie = default;
+                return false;
+            }
+
+            string? mid = source.GetValueOrDefault(Cookie.ACCOUNT_MID_V2)
+                ?? source.GetValueOrDefault(Cookie.MID);
+
+            cookie = Cookie.FromCookieToken(aid, mid, cookieToken);
+            return true;
         }
 
         public bool TryGetDeviceFp([NotNullWhen(true)] out string? deviceFp)

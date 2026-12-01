@@ -4,6 +4,7 @@
 using Snap.Hutao.Core.DependencyInjection.Annotation.HttpClient;
 using Snap.Hutao.Model.Entity;
 using Snap.Hutao.Web.Endpoint.Hoyolab;
+using Snap.Hutao.Web.Hoyolab.DataSigning;
 using Snap.Hutao.Web.Request.Builder;
 using Snap.Hutao.Web.Request.Builder.Abstraction;
 using Snap.Hutao.Web.Response;
@@ -15,6 +16,9 @@ namespace Snap.Hutao.Web.Hoyolab.Passport;
 [HttpClient(HttpClientConfiguration.XRpc3)]
 internal sealed partial class PassportClientOversea : IPassportClient
 {
+    // HoYoLAB app id used by getBySToken (genshin.py / SIMNet / hoyolab-auto).
+    private const string HoyolabAppId = "c9oqaq3s3gu8";
+
     private readonly IHttpRequestMessageBuilderFactory httpRequestMessageBuilderFactory;
     [FromKeyed(ApiEndpointsKind.Oversea)]
     private readonly IApiEndpoints apiEndpoints;
@@ -23,39 +27,67 @@ internal sealed partial class PassportClientOversea : IPassportClient
     [GeneratedConstructor]
     public partial PassportClientOversea(IServiceProvider serviceProvider, HttpClient httpClient);
 
+    private static class DestinationTokenType
+    {
+        public const int LToken = 2;
+        public const int CookieToken = 4;
+    }
+
     public async ValueTask<Response<UidCookieToken>> GetCookieAccountInfoBySTokenAsync(User user, CancellationToken token = default)
     {
-        string? sToken = user.SToken?.GetValueOrDefault(Cookie.STOKEN);
-        ArgumentException.ThrowIfNullOrEmpty(sToken);
-        ArgumentException.ThrowIfNullOrEmpty(user.Aid);
-        STokenWrapper data = new(sToken, user.Aid);
+        // Legacy getCookieAccountInfoBySToken is superseded by ma-passport/token/getBySToken.
+        Response<TokenGetBySTokenResult> exchangeResponse = await GetTokenBySTokenAsync(user, DestinationTokenType.CookieToken, token).ConfigureAwait(false);
+        string? cookieToken = exchangeResponse.Data?.Tokens?
+            .FirstOrDefault(item => item.TokenType is DestinationTokenType.CookieToken)?.Token;
+        if (string.IsNullOrEmpty(cookieToken))
+        {
+            return Response.Response.CloneReturnCodeAndMessage<UidCookieToken, TokenGetBySTokenResult>(exchangeResponse);
+        }
 
-        HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
-            .SetRequestUri(apiEndpoints.AccountGetCookieTokenBySToken())
-            .SetUserCookieAndFpHeader(user, CookieType.SToken)
-            .PostJson(data);
-
-        Response<UidCookieToken>? resp = await builder
-            .SendAsync<Response<UidCookieToken>>(httpClient, token)
-            .ConfigureAwait(false);
-
-        return Response.Response.DefaultIfNull(resp);
+        return new(exchangeResponse.ReturnCode, exchangeResponse.Message, new UidCookieToken
+        {
+            Uid = exchangeResponse.Data?.UserInfo?.Aid ?? user.Aid ?? string.Empty,
+            CookieToken = cookieToken,
+        });
     }
 
     public async ValueTask<Response<LTokenWrapper>> GetLTokenBySTokenAsync(User user, CancellationToken token = default)
     {
-        string? sToken = user.SToken?.GetValueOrDefault(Cookie.STOKEN);
-        ArgumentException.ThrowIfNullOrEmpty(sToken);
-        ArgumentException.ThrowIfNullOrEmpty(user.Aid);
-        STokenWrapper data = new(sToken, user.Aid);
+        // Legacy getLTokenBySToken is superseded by ma-passport/token/getBySToken.
+        Response<TokenGetBySTokenResult> exchangeResponse = await GetTokenBySTokenAsync(user, DestinationTokenType.LToken, token).ConfigureAwait(false);
+        string? lToken = exchangeResponse.Data?.Tokens?
+            .FirstOrDefault(item => item.TokenType is DestinationTokenType.LToken)?.Token;
+        if (string.IsNullOrEmpty(lToken))
+        {
+            return Response.Response.CloneReturnCodeAndMessage<LTokenWrapper, TokenGetBySTokenResult>(exchangeResponse);
+        }
+
+        return new(exchangeResponse.ReturnCode, exchangeResponse.Message, new LTokenWrapper
+        {
+            LToken = lToken,
+        });
+    }
+
+    private async ValueTask<Response<TokenGetBySTokenResult>> GetTokenBySTokenAsync(User user, int destinationTokenType, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(user.SToken?.GetValueOrDefault(Cookie.STOKEN));
+        ArgumentException.ThrowIfNullOrEmpty(user.Mid);
+
+        TokenGetBySTokenRequest data = new()
+        {
+            DestinationTokenTypes = [destinationTokenType],
+        };
 
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
-            .SetRequestUri(apiEndpoints.AccountGetLTokenBySToken())
+            .SetRequestUri(apiEndpoints.AccountGetTokenBySToken())
             .SetUserCookieAndFpHeader(user, CookieType.SToken)
+            .SetHeader("x-rpc-app_id", HoyolabAppId)
             .PostJson(data);
 
-        Response<LTokenWrapper>? resp = await builder
-            .SendAsync<Response<LTokenWrapper>>(httpClient, token)
+        await builder.SignDataAsync(DataSignAlgorithmVersion.Gen1, SaltType.APP_LOGIN, true).ConfigureAwait(false);
+
+        Response<TokenGetBySTokenResult>? resp = await builder
+            .SendAsync<Response<TokenGetBySTokenResult>>(httpClient, token)
             .ConfigureAwait(false);
 
         return Response.Response.DefaultIfNull(resp);

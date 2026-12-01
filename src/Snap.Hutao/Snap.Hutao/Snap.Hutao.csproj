@@ -308,7 +308,13 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Snap.Hutao.SourceGeneration" Version="1.3.15">
+    <!--
+      Official 1.3.15 SaltConstantGenerator fetches https://internal.gentle.house/Archive/Salt/Latest.
+      When that URL fails it emits invalid Error.g.cs and the build breaks.
+      1.3.17-nofetch.1 is the same generators without SaltConstantGenerator; salts live in Web/Hoyolab/SaltConstants.cs.
+      Package is restored from NuGet.Config source "local-packages" (src/local-packages).
+    -->
+    <PackageReference Include="Snap.Hutao.SourceGeneration" Version="1.3.17-nofetch.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

@@ -101,11 +101,8 @@ internal sealed partial class UserService : IUserService
             }
         }
 
-        string cookieToken = uidCookieToken.CookieToken;
-
-        // Check null and create a new one to avoid System.NullReferenceException
-        user.CookieToken ??= new();
-        user.CookieToken[Cookie.COOKIE_TOKEN] = cookieToken;
+        // Prefer full v1/v2 alias cookie so HTTP / WebView both get valid fields.
+        user.CookieToken = Cookie.FromCookieToken(user.Aid ?? string.Empty, user.Mid, uidCookieToken.CookieToken);
 
         string? mid = user.Mid;
         if (!userRepository.Execute(query => query.Any(u => u.Mid == mid)))

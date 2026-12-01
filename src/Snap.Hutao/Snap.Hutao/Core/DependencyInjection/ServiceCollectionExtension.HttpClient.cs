@@ -93,7 +93,7 @@ internal static partial class ServiceCollectionExtension
         client.DefaultRequestHeaders.Add("x-rpc-device_id", HoyolabOptions.DeviceId36);
         client.DefaultRequestHeaders.Add("x-rpc-device_name", string.Empty);
         client.DefaultRequestHeaders.Add("x-rpc-game_biz", "bbs_cn");
-        client.DefaultRequestHeaders.Add("x-rpc-sdk_version", "2.16.0");
+        client.DefaultRequestHeaders.Add("x-rpc-sdk_version", "2.44.0");
     }
 
     [UsedImplicitly]
