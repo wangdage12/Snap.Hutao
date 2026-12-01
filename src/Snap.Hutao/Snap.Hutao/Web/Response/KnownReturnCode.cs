@@ -98,6 +98,12 @@ internal enum KnownReturnCode
     SomethingWentWrong = -502,
 
     /// <summary>
+    /// 请使用最新版本产品/链接以获得更佳体验
+    /// App SToken 已不能走旧 getCookieAccountInfoBySToken，应改用 exchange
+    /// </summary>
+    PleaseUseLatestApp = -464,
+
+    /// <summary>
     /// 登录信息已失效，请重新登录
     /// </summary>
     LoginDataOutdated = -262,

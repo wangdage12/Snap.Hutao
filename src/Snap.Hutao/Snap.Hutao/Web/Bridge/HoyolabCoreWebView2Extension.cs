@@ -43,13 +43,19 @@ internal static class HoyolabCoreWebView2Extension
             {
                 cookieManager
                     .AddMihoyoCookie(Cookie.ACCOUNT_ID, cookieToken, isOversea)
-                    .AddMihoyoCookie(Cookie.COOKIE_TOKEN, cookieToken, isOversea);
+                    .AddMihoyoCookie(Cookie.COOKIE_TOKEN, cookieToken, isOversea)
+                    .TryAddMihoyoCookie(Cookie.ACCOUNT_ID_V2, cookieToken, isOversea)
+                    .TryAddMihoyoCookie(Cookie.COOKIE_TOKEN_V2, cookieToken, isOversea)
+                    .TryAddMihoyoCookie(Cookie.ACCOUNT_MID_V2, cookieToken, isOversea);
 
                 if (lToken is not null)
                 {
                     cookieManager
                         .AddMihoyoCookie(Cookie.LTUID, lToken, isOversea)
-                        .AddMihoyoCookie(Cookie.LTOKEN, lToken, isOversea);
+                        .AddMihoyoCookie(Cookie.LTOKEN, lToken, isOversea)
+                        .TryAddMihoyoCookie(Cookie.LTUID_V2, lToken, isOversea)
+                        .TryAddMihoyoCookie(Cookie.LTOKEN_V2, lToken, isOversea)
+                        .TryAddMihoyoCookie(Cookie.LTMID_V2, lToken, isOversea);
                 }
             }
 
@@ -63,6 +69,18 @@ internal static class HoyolabCoreWebView2Extension
         {
             string domain = isOversea ? ".hoyolab.com" : ".mihoyo.com";
             manager.AddOrUpdateCookie(manager.CreateCookie(name, cookie[name], domain, "/"));
+            return manager;
+        }
+
+        private CoreWebView2CookieManager TryAddMihoyoCookie(string name, Cookie cookie, bool isOversea = false)
+        {
+            if (!cookie.TryGetValue(name, out string? value) || string.IsNullOrEmpty(value))
+            {
+                return manager;
+            }
+
+            string domain = isOversea ? ".hoyolab.com" : ".mihoyo.com";
+            manager.AddOrUpdateCookie(manager.CreateCookie(name, value, domain, "/"));
             return manager;
         }
     }

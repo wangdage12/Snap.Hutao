@@ -86,7 +86,7 @@ internal sealed partial class UserFingerprintService : IUserFingerprintService
             { "magnetometer", "20.081251x-27.487501x2.1937501" },
             { "display", $"{product}_13.1.0.181(CN01)" },
             { "appInstallTimeDiff", 1688455751496 },
-            { "packageVersion", "2.20.1" },
+            { "packageVersion", SaltConstants.CNVersion },
             { "gyroscope", "0.030226856x0.014647375x0.010652636" },
             { "batteryStatus", 100 },
             { "hasKeyboard", 0 },

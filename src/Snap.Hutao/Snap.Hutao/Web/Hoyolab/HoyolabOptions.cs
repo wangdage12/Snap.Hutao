@@ -19,7 +19,8 @@ internal static class HoyolabOptions
 
     public const string MobileUserAgentOversea = $"Mozilla/5.0 (Linux; Android 15) Mobile miHoYoBBSOversea/{SaltConstants.OSVersion}";
 
-    public const string HoyoPlayUserAgent = $"HYPContainer/1.1.4.133";
+    // Align with community HoyoPlay / passport clients (e.g. TeyvatGuide).
+    public const string HoyoPlayUserAgent = $"HYPContainer/1.3.3.182";
 
     public const string ToolVersion = "v4.2.2-ys";
 
@@ -40,11 +41,12 @@ internal static class HoyolabOptions
         KeyValuePair.Create(SaltType.X6, "t0qEgfub6cvueAPgR5m9aQWWVciEer7v"),
         KeyValuePair.Create(SaltType.PROD, "JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS"),
 
-        // Oversea
+        // Oversea / app login (genshin.py / hoyolab-auto getBySToken)
         KeyValuePair.Create(SaltType.OSK2, SaltConstants.OSK2),
         KeyValuePair.Create(SaltType.OSLK2, SaltConstants.OSLK2),
         KeyValuePair.Create(SaltType.OSX4, "h4c1d6ywfq5bsbnbhm1bzq7bxzzv6srt"),
         KeyValuePair.Create(SaltType.OSX6, "okr4obncj8bw5a65hbnn5oo6ixjc3l9w"),
+        KeyValuePair.Create(SaltType.APP_LOGIN, "IZPgfb0dRPtBeLuFkdDznSZ6f4wWt6y2"),
     ]);
 
     [SuppressMessage("", "CA1308")]

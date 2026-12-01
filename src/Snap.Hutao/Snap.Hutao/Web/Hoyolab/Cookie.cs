@@ -104,6 +104,55 @@ internal sealed partial class Cookie
         return new(cookieMap);
     }
 
+    /// <summary>
+    /// Build cookie_token cookie. V2 tokens also write v1 aliases with the same value,
+    /// matching miHoYo App CookieTokenPresenter behavior.
+    /// </summary>
+    public static Cookie FromCookieToken(string aid, string? mid, string cookieToken)
+    {
+        SortedDictionary<string, string> cookieMap = new()
+        {
+            [ACCOUNT_ID] = aid,
+            [COOKIE_TOKEN] = cookieToken,
+        };
+
+        if (cookieToken.StartsWith("v2_", StringComparison.Ordinal))
+        {
+            cookieMap[ACCOUNT_ID_V2] = aid;
+            cookieMap[COOKIE_TOKEN_V2] = cookieToken;
+            if (!string.IsNullOrEmpty(mid))
+            {
+                cookieMap[ACCOUNT_MID_V2] = mid;
+            }
+        }
+
+        return new(cookieMap);
+    }
+
+    /// <summary>
+    /// Build ltoken cookie. V2 tokens also write v1 aliases with the same value.
+    /// </summary>
+    public static Cookie FromLToken(string aid, string? mid, string lToken)
+    {
+        SortedDictionary<string, string> cookieMap = new()
+        {
+            [LTUID] = aid,
+            [LTOKEN] = lToken,
+        };
+
+        if (lToken.StartsWith("v2_", StringComparison.Ordinal))
+        {
+            cookieMap[LTUID_V2] = aid;
+            cookieMap[LTOKEN_V2] = lToken;
+            if (!string.IsNullOrEmpty(mid))
+            {
+                cookieMap[LTMID_V2] = mid;
+            }
+        }
+
+        return new(cookieMap);
+    }
+
     public bool IsEmpty()
     {
         return inner.Count <= 0;
