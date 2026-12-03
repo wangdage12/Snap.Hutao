@@ -17,6 +17,9 @@ internal sealed class GitRepository
     [JsonPropertyName("ssh_url")]
     public Uri? SshUrl { get; set; }
 
+    [JsonPropertyName("branch")]
+    public string? Branch { get; set; }
+
     [JsonPropertyName("type")]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public required GitRepositoryType Type { get; set; }

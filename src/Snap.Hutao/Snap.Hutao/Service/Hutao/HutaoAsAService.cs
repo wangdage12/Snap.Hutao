@@ -4,7 +4,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Snap.Hutao.Core.Setting;
 using Snap.Hutao.Web.Hutao.HutaoAsAService;
-using Snap.Hutao.Web.Response;
+using Snap.Hutao.Web.Hutao.Response;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -25,7 +25,7 @@ internal sealed partial class HutaoAsAService : IHutaoAsAService
     [GeneratedConstructor]
     public partial HutaoAsAService(IServiceProvider serviceProvider);
 
-    public async ValueTask<ObservableCollection<HutaoAnnouncement>> GetHutaoAnnouncementCollectionAsync(CancellationToken token = default)
+    public async ValueTask<ObservableCollection<HutaoAnnouncement>?> GetHutaoAnnouncementCollectionAsync(CancellationToken token = default)
     {
         if (announcements is null)
         {
@@ -39,12 +39,14 @@ internal sealed partial class HutaoAsAService : IHutaoAsAService
             using (IServiceScope scope = serviceScopeFactory.CreateScope())
             {
                 HutaoAsAServiceClient hutaoAsAServiceClient = scope.ServiceProvider.GetRequiredService<HutaoAsAServiceClient>();
-                Response<ImmutableArray<HutaoAnnouncement>> response = await hutaoAsAServiceClient.GetAnnouncementListAsync(data, token).ConfigureAwait(false);
+                HutaoResponse<ImmutableArray<HutaoAnnouncement>> response = await hutaoAsAServiceClient.GetAnnouncementListAsync(data, token).ConfigureAwait(false);
 
-                if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out array))
+                if (response.ReturnCode != 0 || response.Data.IsDefault)
                 {
-                    return [];
+                    return null;
                 }
+
+                array = response.Data;
             }
 
             // Filter announcements by Distribution

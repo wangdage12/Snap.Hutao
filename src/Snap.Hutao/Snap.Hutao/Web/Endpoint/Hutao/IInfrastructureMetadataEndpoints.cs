@@ -7,6 +7,11 @@ namespace Snap.Hutao.Web.Endpoint.Hutao;
 
 internal interface IInfrastructureMetadataEndpoints : IInfrastructureRootAccess
 {
+    string MetadataLatest()
+    {
+        return $"{Root}/metadata/latest";
+    }
+
     string Metadata(string locale, string fileName)
     {
         return $"{Root}/metadata/Genshin/{locale}/{fileName}";

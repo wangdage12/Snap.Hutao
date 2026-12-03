@@ -31,7 +31,7 @@ internal sealed partial class HutaoAsAServiceClient
             .PostJson(excludedIds);
 
         HutaoResponse<ImmutableArray<Announcement>>? resp = await builder
-            .SendAsync<HutaoResponse<ImmutableArray<Announcement>>>(httpClient, token)
+            .SendAsync<HutaoResponse<ImmutableArray<Announcement>>>(httpClient, false, token)
             .ConfigureAwait(false);
 
         return Web.Response.Response.DefaultIfNull(resp);

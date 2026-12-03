@@ -1,6 +1,8 @@
 // Copyright (c) DGP Studio. All rights reserved.
 // Licensed under the MIT license.
 
+using System.Collections.Immutable;
+
 namespace Snap.Hutao.Service.Metadata;
 
 internal static class MetadataFileStrategies
@@ -32,4 +34,13 @@ internal static class MetadataFileStrategies
     public static readonly MetadataFileStrategy Weapon = new("Weapon");
     public static readonly MetadataFileStrategy WeaponCurve = new("WeaponCurve");
     public static readonly MetadataFileStrategy WeaponPromote = new("WeaponPromote");
+
+    public static ImmutableArray<MetadataFileStrategy> All { get; } =
+    [
+        Achievement, AchievementGoal, Avatar, AvatarCurve, AvatarPromote, Chapter,
+        Combine, DisplayItem, GachaEvent, HardChallengeSchedule, HyperLinkName,
+        Material, Monster, MonsterCurve, ProfilePicture, Reliquary, ReliquaryMainAffix,
+        ReliquaryMainAffixLevel, ReliquarySet, ReliquarySubAffix, RoleCombatSchedule,
+        TowerFloor, TowerLevel, TowerSchedule, Weapon, WeaponCurve, WeaponPromote,
+    ];
 }

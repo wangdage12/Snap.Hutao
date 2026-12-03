@@ -54,7 +54,7 @@ internal static class HttpRequestMessageBuilderExtension
                 await SendAsync(builder, context).ConfigureAwait(false);
 
                 StringBuilder messageBuilder = new();
-                bool showInfo = true;
+                bool showInfo = logException;
 
                 try
                 {

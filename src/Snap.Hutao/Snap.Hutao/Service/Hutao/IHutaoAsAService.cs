@@ -7,5 +7,5 @@ namespace Snap.Hutao.Service.Hutao;
 
 internal interface IHutaoAsAService
 {
-    ValueTask<ObservableCollection<Web.Hutao.HutaoAsAService.Announcement>> GetHutaoAnnouncementCollectionAsync(CancellationToken token = default);
+    ValueTask<ObservableCollection<Web.Hutao.HutaoAsAService.Announcement>?> GetHutaoAnnouncementCollectionAsync(CancellationToken token = default);
 }

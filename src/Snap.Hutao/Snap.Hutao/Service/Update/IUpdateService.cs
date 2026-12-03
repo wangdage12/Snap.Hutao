@@ -7,7 +7,7 @@ internal interface IUpdateService
 {
     string? UpdateInfo { get; }
 
-    ValueTask<CheckUpdateResult> CheckUpdateAsync(CancellationToken token = default);
+    ValueTask<CheckUpdateResult> CheckUpdateAsync(CancellationToken token = default, bool notifyFailure = true);
 
     ValueTask TriggerUpdateAsync(CheckUpdateResult result, CancellationToken token = default);
 }
