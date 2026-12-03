@@ -116,29 +116,38 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     // ThisCall:RefreshTokenAsync
     public async ValueTask InitializeAsync(CancellationToken token = default)
     {
+        await InitializeCoreAsync(false, token).ConfigureAwait(false);
+    }
+
+    public ValueTask<bool> InitializeOnStartupAsync(CancellationToken token)
+    {
+        return InitializeCoreAsync(true, token);
+    }
+
+    private async ValueTask<bool> InitializeCoreAsync(bool startup, CancellationToken token)
+    {
         using (await operationLock.LockAsync(nameof(InitializeAsync)).ConfigureAwait(false))
         {
             string username = LocalSetting.Get(SettingKeys.PassportUserName, string.Empty);
             string refreshToken = LocalSetting.Get(SettingKeys.PassportRefreshToken, string.Empty);
 
-            if (string.IsNullOrEmpty(username))
+            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(refreshToken))
             {
                 loginEvent.Set();
                 infoEvent.Set();
-                return;
+                return true;
             }
 
-            if (!string.IsNullOrEmpty(refreshToken))
+            loginEvent.Reset();
+            infoEvent.Reset();
+            try
             {
-                loginEvent.Reset();
-                infoEvent.Reset();
-                await RefreshTokenAsync(username, refreshToken, token).ConfigureAwait(false);
+                return await RefreshTokenAsync(username, refreshToken, startup, token).ConfigureAwait(false);
             }
-            else
+            finally
             {
                 loginEvent.Set();
                 infoEvent.Set();
-                return;
             }
         }
     }
@@ -246,26 +255,36 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     }
 
     // Remote:RefreshTokenAsync -> ThisCall:AcceptAuthTokenAsync
-    public async ValueTask RefreshTokenAsync(string username, string refreshToken, CancellationToken token = default)
+    private async ValueTask<bool> RefreshTokenAsync(string username, string refreshToken, bool startup, CancellationToken token)
     {
         using (await operationLock.LockAsync(nameof(RefreshTokenAsync)).ConfigureAwait(false))
         {
             using (IServiceScope scope = serviceProvider.CreateScope())
             {
                 HutaoPassportClient hutaoPassportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
-                HutaoResponse<TokenSet> response = await hutaoPassportClient.RefreshTokenAsync(refreshToken, token).ConfigureAwait(false);
+                HutaoResponse<TokenSet> response = await hutaoPassportClient.RefreshTokenAsync(refreshToken, token, !startup).ConfigureAwait(false);
+                if (startup && (response.ReturnCode is Response.InternalFailure || response is { ReturnCode: 0, Data: null }))
+                {
+                    return false;
+                }
 
-                if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out TokenSet? tokenSet))
+                TokenSet? tokenSet;
+                bool valid = startup
+                    ? ResponseValidator.TryValidateWithoutUINotification(response, out tokenSet)
+                    : ResponseValidator.TryValidate(response, scope.ServiceProvider, out tokenSet);
+                if (!valid || tokenSet is null)
                 {
                     LocalSetting.Set(SettingKeys.PassportRefreshToken, string.Empty);
                     await taskContext.SwitchToMainThreadAsync();
                     UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    authTokenExpiration = default;
+                    IsLoggedIn = false;
                     loginEvent.Set();
                     infoEvent.Set();
-                    return;
+                    return true;
                 }
 
-                await AcceptAuthTokenAsync(username, tokenSet, token).ConfigureAwait(false);
+                return await AcceptAuthTokenAsync(username, tokenSet, token, startup).ConfigureAwait(false);
             }
         }
     }
@@ -369,7 +388,7 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     }
 
     // ThisCall:PrivateRefreshUserInfoAsync
-    private async ValueTask AcceptAuthTokenAsync(string username, TokenSet tokenSet, CancellationToken token = default)
+    private async ValueTask<bool> AcceptAuthTokenAsync(string username, TokenSet tokenSet, CancellationToken token = default, bool startup = false)
     {
         using (await operationLock.LockAsync(nameof(AcceptAuthTokenAsync)).ConfigureAwait(false))
         {
@@ -382,12 +401,12 @@ internal sealed partial class HutaoUserOptions : ObservableObject
             IsLoggedIn = true;
             loginEvent.Set();
 
-            await PrivateRefreshUserInfoAsync(tokenSet.AccessToken, token).ConfigureAwait(false);
+            return await PrivateRefreshUserInfoAsync(tokenSet.AccessToken, token, startup).ConfigureAwait(false);
         }
     }
 
     // Remote:GetUserInfoAsync
-    private async ValueTask PrivateRefreshUserInfoAsync(string accessToken, CancellationToken token = default)
+    private async ValueTask<bool> PrivateRefreshUserInfoAsync(string accessToken, CancellationToken token = default, bool startup = false)
     {
         using (await operationLock.LockAsync(nameof(PrivateRefreshUserInfoAsync)).ConfigureAwait(false))
         {
@@ -395,20 +414,29 @@ internal sealed partial class HutaoUserOptions : ObservableObject
             {
                 await taskContext.SwitchToBackgroundAsync();
                 HutaoPassportClient passportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
-                Response<UserInfo> userInfoResponse = await passportClient.GetUserInfoAsync(accessToken, token).ConfigureAwait(false);
+                Response<UserInfo> userInfoResponse = await passportClient.GetUserInfoAsync(accessToken, token, !startup).ConfigureAwait(false);
 
                 UserInfo? userInfo;
                 try
                 {
-                    if (!ResponseValidator.TryValidate(userInfoResponse, scope.ServiceProvider, out userInfo))
+                    if (startup)
+                    {
+                        userInfo = userInfoResponse.ReturnCode is 0 ? userInfoResponse.Data : null;
+                    }
+                    else
+                    {
+                        ResponseValidator.TryValidate(userInfoResponse, scope.ServiceProvider, out userInfo);
+                    }
+
+                    if (userInfo is null)
                     {
                         infoEvent.Set();
-                        return;
+                        return false;
                     }
                 }
                 catch (ObjectDisposedException)
                 {
-                    return;
+                    return false;
                 }
 
                 await taskContext.SwitchToMainThreadAsync();
@@ -426,6 +454,7 @@ internal sealed partial class HutaoUserOptions : ObservableObject
                     : SH.ViewServiceHutaoUserCdnNotAllowedDescription;
 
                 infoEvent.Set();
+                return true;
             }
         }
     }

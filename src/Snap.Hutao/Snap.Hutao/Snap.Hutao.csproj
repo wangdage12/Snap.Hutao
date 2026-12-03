@@ -11,7 +11,7 @@
     <UseWinUI>true</UseWinUI>
     <UseWPF>False</UseWPF>
 	<!-- 配置版本号 -->
-	<Version>1.18.7.0</Version>
+	<Version>1.18.8.0</Version>
 	 
     <UseWindowsForms>False</UseWindowsForms>
     <ImplicitUsings>False</ImplicitUsings>
@@ -50,10 +50,7 @@
     <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
     <PackageCertificateKeyFile>Snap.Hutao_TemporaryKey.pfx</PackageCertificateKeyFile>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-	  <!-- 关闭AppX打包 -->
-	  <AppxPackage>false</AppxPackage>
-	  <!-- 不设置打包类型 -->
-	  <WindowsPackageType>None</WindowsPackageType>
+
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Package.appxmanifest" />

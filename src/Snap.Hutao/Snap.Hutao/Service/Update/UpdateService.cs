@@ -28,7 +28,7 @@ internal sealed partial class UpdateService : IUpdateService
 
     public string? UpdateInfo { get; set; }
 
-    public async ValueTask<CheckUpdateResult> CheckUpdateAsync(CancellationToken token = default)
+    public async ValueTask<CheckUpdateResult> CheckUpdateAsync(CancellationToken token = default, bool notifyFailure = true)
     {
         using (IServiceScope scope = serviceProvider.CreateScope())
         {
@@ -39,9 +39,19 @@ internal sealed partial class UpdateService : IUpdateService
                 await taskContext.SwitchToBackgroundAsync();
 
                 HutaoInfrastructureClient infrastructureClient = scope.ServiceProvider.GetRequiredService<HutaoInfrastructureClient>();
-                HutaoResponse<HutaoPackageInformation> response = await infrastructureClient.GetHutaoVersionInformationAsync(token).ConfigureAwait(false);
+                HutaoResponse<HutaoPackageInformation> response = await infrastructureClient.GetHutaoVersionInformationAsync(token, notifyFailure).ConfigureAwait(false);
 
-                if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out HutaoPackageInformation? packageInformation))
+                HutaoPackageInformation? packageInformation;
+                if (notifyFailure)
+                {
+                    ResponseValidator.TryValidate(response, scope.ServiceProvider, out packageInformation);
+                }
+                else
+                {
+                    packageInformation = response.ReturnCode is 0 ? response.Data : null;
+                }
+
+                if (packageInformation is null)
                 {
                     checkUpdateResult.Kind = CheckUpdateResultKind.VersionApiInvalidResponse;
                     return checkUpdateResult;

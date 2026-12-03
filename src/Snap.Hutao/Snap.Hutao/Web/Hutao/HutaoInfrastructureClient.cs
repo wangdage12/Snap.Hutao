@@ -42,13 +42,13 @@ internal sealed partial class HutaoInfrastructureClient
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
-    public async ValueTask<HutaoResponse<HutaoPackageInformation>> GetHutaoVersionInformationAsync(CancellationToken token = default)
+    public async ValueTask<HutaoResponse<HutaoPackageInformation>> GetHutaoVersionInformationAsync(CancellationToken token = default, bool notifyFailure = true)
     {
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
             .SetRequestUri(hutaoEndpointsFactory.Create().PatchSnapHutao())
             .Get();
 
-        HutaoResponse<HutaoPackageInformation>? resp = await builder.SendAsync<HutaoResponse<HutaoPackageInformation>>(httpClient, token).ConfigureAwait(false);
+        HutaoResponse<HutaoPackageInformation>? resp = await builder.SendAsync<HutaoResponse<HutaoPackageInformation>>(httpClient, notifyFailure, token).ConfigureAwait(false);
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
@@ -63,13 +63,13 @@ internal sealed partial class HutaoInfrastructureClient
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
-    public async ValueTask<HutaoResponse<ImmutableArray<GitRepository>>> GetGitRepositoryAsync(string name, CancellationToken token = default)
+    public async ValueTask<HutaoResponse<ImmutableArray<GitRepository>>> GetGitRepositoryAsync(string name, CancellationToken token = default, bool notifyFailure = true)
     {
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
             .SetRequestUri(hutaoEndpointsFactory.Create().GitRepository(name))
             .Get();
 
-        HutaoResponse<ImmutableArray<GitRepository>>? resp = await builder.SendAsync<HutaoResponse<ImmutableArray<GitRepository>>>(httpClient, token).ConfigureAwait(false);
+        HutaoResponse<ImmutableArray<GitRepository>>? resp = await builder.SendAsync<HutaoResponse<ImmutableArray<GitRepository>>>(httpClient, notifyFailure, token).ConfigureAwait(false);
         return Web.Response.Response.DefaultIfNull(resp);
     }
 }

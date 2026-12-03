@@ -5,6 +5,7 @@ using CommunityToolkit.Common;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Snap.Hutao.Core.DataTransfer;
 using Snap.Hutao.Core.DependencyInjection.Abstraction;
+using Snap.Hutao.Core.LifeCycle;
 using Snap.Hutao.Core.Logging;
 using Snap.Hutao.Core.Setting;
 using Snap.Hutao.Service;
@@ -33,6 +34,7 @@ internal sealed partial class AnnouncementViewModel : Abstraction.ViewModel
     private readonly IHutaoAsAService hutaoAsAService;
     private readonly CultureOptions cultureOptions;
     private readonly ITaskContext taskContext;
+    private readonly StartupRequestService startupRequestService;
     private readonly AppOptions appOptions;
 
     [GeneratedConstructor]
@@ -60,7 +62,7 @@ internal sealed partial class AnnouncementViewModel : Abstraction.ViewModel
     {
         InitializeDashboard();
         InitializeInGameAnnouncementAsync(token).SafeForget();
-        InitializeHutaoAnnouncementAsync(token).SafeForget();
+        startupRequestService.RunAsync(SH.CoreStartupAnnouncementsUnavailable, InitializeHutaoAnnouncementAsync, token).SafeForget();
         InitializeMiyoliveCodeAsync(token).SafeForget();
         UpdateGreetingText();
         return ValueTask.FromResult(true);
@@ -81,19 +83,20 @@ internal sealed partial class AnnouncementViewModel : Abstraction.ViewModel
         }
     }
 
-    [SuppressMessage("", "SH003")]
-    private async Task InitializeHutaoAnnouncementAsync(CancellationToken token)
+    private async ValueTask<bool> InitializeHutaoAnnouncementAsync(CancellationToken token)
     {
-        try
+        ObservableCollection<Web.Hutao.HutaoAsAService.Announcement>? hutaoAnnouncements =
+            await hutaoAsAService.GetHutaoAnnouncementCollectionAsync(token).ConfigureAwait(false);
+        if (hutaoAnnouncements is null)
         {
-            ObservableCollection<Web.Hutao.HutaoAsAService.Announcement> hutaoAnnouncements = await hutaoAsAService.GetHutaoAnnouncementCollectionAsync(token).ConfigureAwait(false);
-            await taskContext.SwitchToMainThreadAsync();
-            HutaoAnnouncements = hutaoAnnouncements;
-            DeferContentLoader?.Load("HutaoAnnouncementControl");
+            return false;
         }
-        catch (OperationCanceledException)
-        {
-        }
+
+        await taskContext.SwitchToMainThreadAsync();
+        token.ThrowIfCancellationRequested();
+        HutaoAnnouncements = hutaoAnnouncements;
+        DeferContentLoader?.Load("HutaoAnnouncementControl");
+        return true;
     }
 
     [SuppressMessage("", "SH003")]
