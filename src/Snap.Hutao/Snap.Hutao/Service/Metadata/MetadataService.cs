@@ -36,6 +36,7 @@ internal sealed partial class MetadataService : IMetadataService
     private readonly ITaskContext taskContext;
 
     private string? activeDirectory;
+    private long cacheVersion = 1;
     private Task<bool>? refreshTask;
     private ICommand? retryNotificationCommand;
 
@@ -43,6 +44,8 @@ internal sealed partial class MetadataService : IMetadataService
     public partial MetadataService(IServiceProvider serviceProvider);
 
     public partial IMemoryCache MemoryCache { get; }
+
+    public long CacheVersion { get => Volatile.Read(ref cacheVersion); }
 
     public async ValueTask<bool> InitializeAsync()
     {
@@ -72,7 +75,14 @@ internal sealed partial class MetadataService : IMetadataService
                 string? cached = await metadataOptions.GetCachedDirectoryAsync(token).ConfigureAwait(false);
                 Volatile.Write(ref activeDirectory, cached);
                 refreshTask = Task.Run(() => RefreshAsync(cached, token));
-                refreshTask.SafeForget();
+                if (cached is null)
+                {
+                    await refreshTask.ConfigureAwait(false);
+                }
+                else
+                {
+                    refreshTask.SafeForget();
+                }
             }
             finally
             {
@@ -88,7 +98,7 @@ internal sealed partial class MetadataService : IMetadataService
         {
             string? directory = Volatile.Read(ref activeDirectory);
             Verify.Operation(directory is not null, SH.ServiceMetadataNotInitialized);
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}";
+            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.v{CacheVersion}";
 
             if (MemoryCache.TryGetValue(cacheKey, out object? value))
             {
@@ -177,6 +187,7 @@ internal sealed partial class MetadataService : IMetadataService
 
                     if (changed)
                     {
+                        Interlocked.Increment(ref cacheVersion);
                         foreach (MetadataFileStrategy strategy in MetadataFileStrategies.All)
                         {
                             MemoryCache.Remove($"{nameof(MetadataService)}.Cache.{strategy.Name}");

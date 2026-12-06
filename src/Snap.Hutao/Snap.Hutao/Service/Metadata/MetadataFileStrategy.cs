@@ -41,6 +41,13 @@ internal sealed class MetadataFileStrategy
     public async ValueTask<bool> ValidateFileAsync(string path, JsonSerializerOptions options, CancellationToken token)
     {
         using Stream stream = File.OpenRead(path);
-        return await validateFile(stream, options, token).ConfigureAwait(false);
+        try
+        {
+            return await validateFile(stream, options, token).ConfigureAwait(false);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new JsonException("The metadata file uses invalid JSON converter configuration.", ex);
+        }
     }
 }

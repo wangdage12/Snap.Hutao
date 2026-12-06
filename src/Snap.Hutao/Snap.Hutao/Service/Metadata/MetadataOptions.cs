@@ -77,6 +77,11 @@ internal sealed partial class MetadataOptions
             logger.LogWarning(ex, "Could not validate metadata at {Path}.", path);
             return false;
         }
+        catch (ArgumentException ex)
+        {
+            logger.LogWarning(ex, "Could not validate metadata at {Path}.", path);
+            return false;
+        }
 
         return true;
     }
