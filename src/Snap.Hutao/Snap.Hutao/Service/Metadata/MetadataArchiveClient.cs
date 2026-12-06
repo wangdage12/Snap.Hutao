@@ -25,6 +25,7 @@ internal sealed partial class MetadataArchiveClient
     private const int DownloadConnections = 4;
     private const int MaxPartRetries = 8;
     private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ArchiveRefreshTimeout = TimeSpan.FromMinutes(10);
 
     private readonly BackgroundActivityOptions backgroundActivityOptions;
     private readonly IHttpClientFactory httpClientFactory;
@@ -35,7 +36,21 @@ internal sealed partial class MetadataArchiveClient
     [GeneratedConstructor]
     public partial MetadataArchiveClient(IServiceProvider serviceProvider);
 
-    public async Task<string> GetLatestAsync(CancellationToken token)
+    public async Task<string> GetLatestAsync(string? validatedCache, CancellationToken token)
+    {
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(ArchiveRefreshTimeout);
+        try
+        {
+            return await RefreshArchiveAsync(validatedCache, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            throw new HttpRequestException("The metadata archive refresh exceeded its time limit.", ex);
+        }
+    }
+
+    private async Task<string> RefreshArchiveAsync(string? validatedCache, CancellationToken token)
     {
         using HttpClient client = httpClientFactory.CreateClient();
         Uri endpoint = new(hutaoEndpointsFactory.Create().MetadataLatest());
@@ -60,7 +75,8 @@ internal sealed partial class MetadataArchiveClient
         }
 
         string destination = Path.Combine(metadataOptions.ArchiveDirectory, release.Sha256);
-        if (metadataOptions.IsUsable(destination))
+        if (string.Equals(destination, validatedCache, StringComparison.Ordinal)
+            || await metadataOptions.ValidateAsync(destination, token).ConfigureAwait(false))
         {
             return destination;
         }
@@ -79,20 +95,20 @@ internal sealed partial class MetadataArchiveClient
             await activity.UpdateAsync(taskContext, SH.ServiceMetadataActivityExtracting, false, false, true, true, 0).ConfigureAwait(false);
             using (ZipArchive archive = ZipFile.OpenRead(archivePath))
             {
-                if (archive.Entries.Sum(static entry => entry.Length) > MaximumExtractedSize
-                    || archive.Entries.Any(static entry => !entry.FullName.StartsWith("Genshin/", StringComparison.Ordinal)))
+            if (archive.Entries.Any(static entry => !entry.FullName.StartsWith("Genshin/", StringComparison.Ordinal)))
                 {
                     throw new InvalidDataException("Invalid metadata archive contents.");
                 }
 
-                archive.ExtractToDirectory(extracted);
+                await ExtractAsync(archive, extracted, MaximumExtractedSize, token).ConfigureAwait(false);
             }
 
-            if (!metadataOptions.IsUsable(extracted))
+            if (!await metadataOptions.ValidateAsync(extracted, token).ConfigureAwait(false))
             {
                 throw new InvalidDataException("The metadata archive is incomplete for the current language.");
             }
 
+            token.ThrowIfCancellationRequested();
             if (Directory.Exists(destination))
             {
                 Directory.Delete(destination, true);
@@ -110,28 +126,11 @@ internal sealed partial class MetadataArchiveClient
     private static async Task DownloadAsync(HttpClient client, Uri uri, MetadataRelease release, string path, DownloadProgress progress, CancellationToken token)
     {
         progress.Reset();
-        int parts = (int)Math.Min(DownloadConnections, release.Size);
-        long firstEnd = (release.Size / parts) - 1;
         using (SafeFileHandle output = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, options: FileOptions.Asynchronous))
         {
-            bool downloaded;
-            using (HttpResponseMessage first = await SendDownloadRequestAsync(client, uri, 0, firstEnd, token).ConfigureAwait(false))
+            if (!await TryDownloadRangesAsync(client, uri, output, release.Size, progress, token).ConfigureAwait(false))
             {
-                if (first.StatusCode == HttpStatusCode.OK)
-                {
-                    // Some servers ignore Range and send the full archive.
-                    await CopyPartAsync(first, output, 0, release.Size, progress, token).ConfigureAwait(false);
-                    downloaded = true;
-                }
-                else
-                {
-                    ValidateRange(first, 0, firstEnd, release.Size);
-                    downloaded = await TryDownloadRangesAsync(client, uri, first, output, parts, release.Size, progress, token).ConfigureAwait(false);
-                }
-            }
-
-            if (!downloaded)
-            {
+                token.ThrowIfCancellationRequested();
                 RandomAccess.SetLength(output, 0);
                 progress.Reset();
                 using HttpResponseMessage response = await SendDownloadRequestAsync(client, uri, null, null, token).ConfigureAwait(false);
@@ -154,11 +153,22 @@ internal sealed partial class MetadataArchiveClient
         }
     }
 
-    private static async Task<bool> TryDownloadRangesAsync(HttpClient client, Uri uri, HttpResponseMessage first, SafeFileHandle output, int parts, long size, DownloadProgress progress, CancellationToken token)
+    private static async Task<bool> TryDownloadRangesAsync(HttpClient client, Uri uri, SafeFileHandle output, long size, DownloadProgress progress, CancellationToken token)
     {
-        RandomAccess.SetLength(output, size);
+        int parts = (int)Math.Min(DownloadConnections, size);
+        long firstEnd = (size / parts) - 1;
         try
         {
+            using HttpResponseMessage first = await SendDownloadRequestAsync(client, uri, 0, firstEnd, token).ConfigureAwait(false);
+            if (first.StatusCode == HttpStatusCode.OK)
+            {
+                // Some servers ignore Range and send the full archive.
+                await CopyPartAsync(first, output, 0, size, progress, token).ConfigureAwait(false);
+                return true;
+            }
+
+            ValidateRange(first, 0, firstEnd, size);
+            RandomAccess.SetLength(output, size);
             await Parallel.ForEachAsync(Enumerable.Range(0, parts), new ParallelOptions
             {
                 MaxDegreeOfParallelism = parts,
@@ -188,10 +198,57 @@ internal sealed partial class MetadataArchiveClient
             }).ConfigureAwait(false);
             return true;
         }
-        catch (DownloadInterruptedException)
+        catch (Exception ex) when (ex is DownloadInterruptedException or HttpRequestException or InvalidDataException)
         {
+            // Parallel.ForEachAsync waits for every writer before the file can be reused.
             token.ThrowIfCancellationRequested();
             return false;
+        }
+    }
+
+    private static async Task ExtractAsync(ZipArchive archive, string directory, long maximumSize, CancellationToken token)
+    {
+        byte[] buffer = new byte[81920];
+        long remaining = maximumSize;
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            token.ThrowIfCancellationRequested();
+            string name = entry.FullName;
+            bool isDirectory = name.EndsWith('/');
+            string[] segments = (isDirectory ? name[..^1] : name).Split('/');
+            if (!name.StartsWith("Genshin/", StringComparison.Ordinal)
+                || name.Contains('\\') || name.Contains(':') || name.Any(char.IsControl)
+                || segments.Any(static segment => segment.Length == 0 || segment.EndsWith('.') || segment.EndsWith(' ')))
+            {
+                throw new InvalidDataException("Invalid file path in the metadata ZIP.");
+            }
+
+            string path = Path.Join(directory, name);
+            if (isDirectory)
+            {
+                Directory.CreateDirectory(path);
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using Stream input = entry.Open();
+            using FileStream output = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, buffer.Length, FileOptions.Asynchronous);
+            int read;
+            while ((read = await input.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+            {
+                if (read > remaining)
+                {
+                    throw new InvalidDataException("The extracted metadata exceeds its size limit.");
+                }
+
+                await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+                remaining -= read;
+            }
+
+            if (output.Length != entry.Length)
+            {
+                throw new InvalidDataException("A file in the metadata ZIP has an unexpected length.");
+            }
         }
     }
 

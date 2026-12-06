@@ -239,7 +239,7 @@ internal sealed partial class AppActivation : IAppActivation, IAppActivationActi
         // Services Initialization
         HutaoUserOptions userOptions = serviceProvider.GetRequiredService<HutaoUserOptions>();
         serviceProvider.GetRequiredService<StartupRequestService>()
-            .RunAsync(SH.CoreStartupAccountUnavailable, userOptions.InitializeOnStartupAsync).SafeForget();
+            .RunAsync(SH.CoreStartupAccountUnavailable, userOptions.RestoreSessionOnStartupAsync).SafeForget();
 
         await Task.WhenAll(
         [

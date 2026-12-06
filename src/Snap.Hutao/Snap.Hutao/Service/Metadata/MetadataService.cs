@@ -21,6 +21,7 @@ namespace Snap.Hutao.Service.Metadata;
 internal sealed partial class MetadataService : IMetadataService
 {
     private readonly TaskCompletionSource initializeCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Lock startupFailureSyncRoot = new();
     private readonly AsyncLock initializationLock = new();
     private readonly AsyncLock metadataFilesLock = new();
 
@@ -46,11 +47,6 @@ internal sealed partial class MetadataService : IMetadataService
     public async ValueTask<bool> InitializeAsync()
     {
         await initializeCompletionSource.Task.ConfigureAwait(false);
-        if (Volatile.Read(ref activeDirectory) is null && Volatile.Read(ref refreshTask) is { } pending)
-        {
-            await pending.ConfigureAwait(false);
-        }
-
         return Volatile.Read(ref activeDirectory) is not null;
     }
 
@@ -73,7 +69,7 @@ internal sealed partial class MetadataService : IMetadataService
                     return;
                 }
 
-                string? cached = metadataOptions.GetCachedDirectory();
+                string? cached = await metadataOptions.GetCachedDirectoryAsync(token).ConfigureAwait(false);
                 Volatile.Write(ref activeDirectory, cached);
                 refreshTask = Task.Run(() => RefreshAsync(cached, token));
                 refreshTask.SafeForget();
@@ -118,7 +114,7 @@ internal sealed partial class MetadataService : IMetadataService
 
             if (refreshTask is null || refreshTask.IsCompleted)
             {
-                string? cached = Volatile.Read(ref activeDirectory) ?? metadataOptions.GetCachedDirectory();
+                string? cached = Volatile.Read(ref activeDirectory) ?? await metadataOptions.GetCachedDirectoryAsync(token).ConfigureAwait(false);
                 Volatile.Write(ref refreshTask, Task.Run(() => RefreshAsync(cached, token)));
             }
 
@@ -144,7 +140,7 @@ internal sealed partial class MetadataService : IMetadataService
                 string? updated;
                 try
                 {
-                    updated = await metadataArchiveClient.GetLatestAsync(token).ConfigureAwait(false);
+                    updated = await metadataArchiveClient.GetLatestAsync(cached, token).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
                     or JsonException or UnauthorizedAccessException or OperationCanceledException)
@@ -162,7 +158,7 @@ internal sealed partial class MetadataService : IMetadataService
                         () => gitRepositoryService.EnsureRepositoryAsync("Snap.Metadata", gitToken, target).AsTask(),
                         gitToken);
                     (bool success, ValueDirectory directory) = await gitRefresh.WaitAsync(gitToken).ConfigureAwait(false);
-                    updated = success && metadataOptions.IsUsable(directory) ? directory : null;
+                    updated = success && await metadataOptions.ValidateAsync(directory, gitToken).ConfigureAwait(false) ? directory : null;
                 }
 
                 if (updated is null)
@@ -171,9 +167,10 @@ internal sealed partial class MetadataService : IMetadataService
                 }
 
                 string? previous;
-                metadataOptions.SetPreferred(updated);
                 using (await metadataFilesLock.LockAsync().ConfigureAwait(false))
                 {
+                    token.ThrowIfCancellationRequested();
+                    metadataOptions.SetPreferred(updated);
                     previous = Volatile.Read(ref activeDirectory);
                     changed = !string.Equals(previous, updated, StringComparison.Ordinal);
                     Volatile.Write(ref activeDirectory, updated);
@@ -193,7 +190,7 @@ internal sealed partial class MetadataService : IMetadataService
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                return false;
+                throw;
             }
             catch (Exception ex) when (ex is GitRepositoryException or HttpRequestException or IOException
                 or UnauthorizedAccessException or OperationCanceledException)
@@ -213,10 +210,15 @@ internal sealed partial class MetadataService : IMetadataService
 
                 if (succeeded)
                 {
-                    if (retryNotificationCommand is { } command)
+                    ICommand? command;
+                    lock (startupFailureSyncRoot)
+                    {
+                        command = retryNotificationCommand;
+                        retryNotificationCommand = null;
+                    }
+                    if (command is not null)
                     {
                         startupRequestService.Dismiss(command);
-                        retryNotificationCommand = null;
                     }
 
                     if (changed)
@@ -226,7 +228,10 @@ internal sealed partial class MetadataService : IMetadataService
                 }
                 else if (!canceled)
                 {
-                    retryNotificationCommand ??= startupRequestService.NotifyFailure(failureMessage, RetryRefreshAsync, token);
+                    lock (startupFailureSyncRoot)
+                    {
+                        retryNotificationCommand ??= startupRequestService.NotifyFailure(failureMessage, RetryRefreshAsync, token);
+                    }
                 }
             }
         }

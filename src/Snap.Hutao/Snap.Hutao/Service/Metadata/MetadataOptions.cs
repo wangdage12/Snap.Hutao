@@ -15,6 +15,8 @@ internal sealed partial class MetadataOptions
     private const string AlternateGitSource = "git-fallback";
 
     private readonly CultureOptions cultureOptions;
+    private readonly ILogger<MetadataOptions> logger;
+    private readonly JsonSerializerOptions jsonOptions;
 
     [GeneratedConstructor]
     public partial MetadataOptions(IServiceProvider serviceProvider);
@@ -37,33 +39,54 @@ internal sealed partial class MetadataOptions
         return Path.Combine(directory, "Genshin", cultureOptions.LocaleName, file);
     }
 
-    public bool IsUsable(string directory)
+    public async ValueTask<bool> ValidateAsync(string directory, CancellationToken token)
     {
-        foreach (MetadataFileStrategy strategy in MetadataFileStrategies.All)
+        string localePath = GetLocalizedPath(directory);
+        if (!Directory.Exists(localePath))
         {
-            if (strategy.IsScattered)
+            return false;
+        }
+
+        string path = localePath;
+        try
+        {
+            foreach (MetadataFileStrategy strategy in MetadataFileStrategies.All)
             {
-                string path = GetLocalizedPath(directory, strategy.Name);
-                if (!Directory.Exists(path) || !Directory.EnumerateFiles(path, "*.json").Any())
+                token.ThrowIfCancellationRequested();
+                path = Path.Combine(localePath, strategy.IsScattered ? strategy.Name : $"{strategy.Name}.json");
+                string[] files = strategy.IsScattered ? Directory.GetFiles(path, "*.json") : [path];
+                if (files.Length == 0)
                 {
                     return false;
                 }
+
+                foreach (string file in files)
+                {
+                    path = file;
+                    if (!await strategy.ValidateFileAsync(path, jsonOptions, token).ConfigureAwait(false))
+                    {
+                        logger.LogWarning("Invalid metadata content in {File}.", file);
+                        return false;
+                    }
+                }
             }
-            else if (!File.Exists(GetLocalizedPath(directory, $"{strategy.Name}.json")))
-            {
-                return false;
-            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+            or NotSupportedException or InvalidOperationException or FormatException)
+        {
+            logger.LogWarning(ex, "Could not validate metadata at {Path}.", path);
+            return false;
         }
 
         return true;
     }
 
-    public string? GetCachedDirectory()
+    public async ValueTask<string?> GetCachedDirectoryAsync(CancellationToken token)
     {
         string? preferred = ReadPreferred();
-        foreach (string directory in new[] { preferred, GitDirectory, AlternateGitDirectory }.OfType<string>())
+        foreach (string directory in new[] { preferred, GitDirectory, AlternateGitDirectory }.OfType<string>().Distinct())
         {
-            if (IsUsable(directory))
+            if (await ValidateAsync(directory, token).ConfigureAwait(false))
             {
                 return directory;
             }
@@ -92,12 +115,21 @@ internal sealed partial class MetadataOptions
 
     private string? ReadPreferred()
     {
-        if (!File.Exists(SourceFile))
+        string source;
+        try
+        {
+            source = File.ReadAllText(SourceFile);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return default;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not read the preferred metadata source marker.");
+            return default;
+        }
 
-        string source = File.ReadAllText(SourceFile);
         return source switch
         {
             GitSource => GitDirectory,

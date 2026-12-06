@@ -20,6 +20,9 @@ namespace Snap.Hutao.Service.Git;
 [Service(ServiceLifetime.Singleton, typeof(IGitRepositoryService))]
 internal sealed partial class GitRepositoryService : IGitRepositoryService
 {
+    private const string MetadataRepositoryName = "Snap.Metadata";
+    private const string MetadataRepositoryFallbackUrl = "https://github.com/wangdage12/Snap.Metadata.git";
+
     private readonly AsyncKeyedLock<string> repoLock = new();
     private readonly BackgroundActivityOptions backgroundActivityOptions;
     private readonly ILogger<GitRepositoryService> logger;
@@ -76,13 +79,31 @@ internal sealed partial class GitRepositoryService : IGitRepositoryService
                 }
             }
 
-            if (infos.IsDefaultOrEmpty && name == "Snap.Metadata" && destination is not null)
+            token.ThrowIfCancellationRequested();
+            if (name == MetadataRepositoryName)
             {
-                GitRepository? origin = TryGetLocalOrigin(metadataOptions.GitDirectory) ?? TryGetLocalOrigin(metadataOptions.AlternateGitDirectory);
-                if (origin is not null)
+                GitRepository? localPrimary = TryGetLocalOrigin(metadataOptions.GitDirectory);
+                GitRepository? localFallback = TryGetLocalOrigin(metadataOptions.AlternateGitDirectory);
+                IEnumerable<GitRepository> candidates = infos
+                    .Where(static repository => IsGitHttpUrl(repository.HttpsUrl))
+                    .Concat(new[] { localPrimary, localFallback }.OfType<GitRepository>());
+                if (!candidates.Any())
                 {
-                    infos = [origin];
+                    Uri fallbackUrl = new(MetadataRepositoryFallbackUrl);
+                    candidates = new[]
+                    {
+                        new GitRepository
+                        {
+                            Name = MetadataRepositoryName,
+                            HttpsUrl = fallbackUrl,
+                            WebUrl = fallbackUrl,
+                            Type = GitRepositoryType.Public,
+                            Branch = "main",
+                        },
+                    };
                 }
+
+                infos = [.. candidates.DistinctBy(static repository => (repository.HttpsUrl, repository.Branch))];
             }
 
             if (infos.IsDefaultOrEmpty)
@@ -154,11 +175,11 @@ internal sealed partial class GitRepositoryService : IGitRepositoryService
             {
                 using Repository repository = new(directory);
                 string? source = repository.Network.Remotes["origin"]?.Url;
-                if (Uri.TryCreate(source, UriKind.Absolute, out Uri? url) && url.Scheme is "https" or "http")
+                if (Uri.TryCreate(source, UriKind.Absolute, out Uri? url) && IsGitHttpUrl(url))
                 {
                     return new()
                     {
-                        Name = "Snap.Metadata",
+                        Name = MetadataRepositoryName,
                         HttpsUrl = url,
                         WebUrl = url,
                         Type = GitRepositoryType.Public,
@@ -173,6 +194,11 @@ internal sealed partial class GitRepositoryService : IGitRepositoryService
         }
 
         return null;
+    }
+
+    private static bool IsGitHttpUrl(Uri? url)
+    {
+        return url is { IsAbsoluteUri: true, Scheme: "https" or "http", UserInfo.Length: 0 };
     }
 
     private ValueResult<bool, ValueDirectory> EnsureRepository(BackgroundActivity.BackgroundActivity activity, string directory, GitRepository info, bool forceInvalid, CancellationToken token)
@@ -216,7 +242,6 @@ internal sealed partial class GitRepositoryService : IGitRepositoryService
                 activity.Update(taskContext, $"{progress.ReceivedObjects}/{progress.TotalObjects}, {Converters.ToFileSizeString(progress.ReceivedBytes)}", false, false, true, false, progressValue, token);
                 return !token.IsCancellationRequested;
             },
-            CertificateCheck = static (cert, valid, host) => true,
         };
 
         if (forceInvalid || !isRepoValid)
