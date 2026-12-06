@@ -4134,4 +4134,55 @@
   <data name="UIViewMainTitleBarInvertTheme" xml:space="preserve">
     <value>主题切换</value>
   </data>
+  <data name="CoreStartupRequestFailed" xml:space="preserve">
+    <value>启动请求失败</value>
+  </data>
+  <data name="CoreStartupRequestRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="CoreStartupMetadataUnavailable" xml:space="preserve">
+    <value>暂时无法获取元数据。恢复连接后可重试。</value>
+  </data>
+  <data name="CoreStartupMetadataCached" xml:space="preserve">
+    <value>暂时无法更新元数据，正在使用本地数据。</value>
+  </data>
+  <data name="CoreStartupMetadataUpdated" xml:space="preserve">
+    <value>元数据已更新。</value>
+  </data>
+  <data name="ServiceMetadataActivityChecking" xml:space="preserve">
+    <value>正在检查元数据更新…</value>
+  </data>
+  <data name="ServiceMetadataActivityDownloading" xml:space="preserve">
+    <value>正在下载 {0} / {1}</value>
+  </data>
+  <data name="ServiceMetadataActivityVerifying" xml:space="preserve">
+    <value>正在校验元数据…</value>
+  </data>
+  <data name="ServiceMetadataActivityExtracting" xml:space="preserve">
+    <value>正在解压元数据…</value>
+  </data>
+  <data name="ServiceMetadataActivityGit" xml:space="preserve">
+    <value>正在通过 Git 更新…</value>
+  </data>
+  <data name="ServiceMetadataActivityUpToDate" xml:space="preserve">
+    <value>元数据已是最新。</value>
+  </data>
+  <data name="ServiceMetadataActivityLocal" xml:space="preserve">
+    <value>正在使用本地元数据。</value>
+  </data>
+  <data name="ServiceMetadataActivityCanceled" xml:space="preserve">
+    <value>元数据更新已取消。</value>
+  </data>
+  <data name="ServiceMetadataActivityFailed" xml:space="preserve">
+    <value>元数据更新失败。</value>
+  </data>
+  <data name="CoreStartupAccountUnavailable" xml:space="preserve">
+    <value>暂时无法恢复云服务登录。</value>
+  </data>
+  <data name="CoreStartupVersionUnavailable" xml:space="preserve">
+    <value>暂时无法检查客户端更新。</value>
+  </data>
+  <data name="CoreStartupAnnouncementsUnavailable" xml:space="preserve">
+    <value>暂时无法加载胡桃公告。</value>
+  </data>
 </root>

@@ -15,11 +15,11 @@ internal sealed partial class SentryIpAddressEnricher
     [GeneratedConstructor]
     public partial SentryIpAddressEnricher(IServiceProvider serviceProvider, HttpClient httpClient);
 
-    public async ValueTask ConfigureAsync()
+    public async ValueTask ConfigureAsync(CancellationToken token)
     {
         try
         {
-            string ip = await httpClient.GetStringAsync(hutaoEndpointsFactory.Create().IpString()).ConfigureAwait(false);
+            string ip = await httpClient.GetStringAsync(hutaoEndpointsFactory.Create().IpString(), token).ConfigureAwait(false);
             SentrySdk.ConfigureScope(static (scope, ip) => { scope.User.IpAddress = ip; }, ip.Trim('"'));
         }
         catch

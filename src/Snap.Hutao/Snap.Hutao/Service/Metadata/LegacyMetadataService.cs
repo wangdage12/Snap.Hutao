@@ -46,6 +46,8 @@ internal sealed partial class LegacyMetadataService : IMetadataService
 
     public partial IMemoryCache MemoryCache { get; }
 
+    public long CacheVersion => 1;
+
     public async ValueTask<bool> InitializeAsync()
     {
         await initializeCompletionSource.Task.ConfigureAwait(false);

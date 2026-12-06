@@ -196,11 +196,7 @@ internal sealed partial class AppActivation : IAppActivation, IAppActivationActi
     private async ValueTask UnsynchronizedHandleInitializationAsync()
     {
         // Sentry IpAddress Traits, should always be configured
-        using (IServiceScope scope = serviceProvider.CreateScope())
-        {
-            // Transient, we need the scope to manage its lifetime
-            await scope.ServiceProvider.GetRequiredService<SentryIpAddressEnricher>().ConfigureAsync().ConfigureAwait(false);
-        }
+        ConfigureIpAddressAsync().SafeForget();
 
         // In guide
         if (UnsafeLocalSetting.Get(SettingKeys.GuideState, GuideState.Language) < GuideState.Completed)
@@ -241,15 +237,25 @@ internal sealed partial class AppActivation : IAppActivation, IAppActivationActi
         await taskContext.SwitchToBackgroundAsync();
 
         // Services Initialization
+        HutaoUserOptions userOptions = serviceProvider.GetRequiredService<HutaoUserOptions>();
+        serviceProvider.GetRequiredService<StartupRequestService>()
+            .RunAsync(SH.CoreStartupAccountUnavailable, userOptions.RestoreSessionOnStartupAsync).SafeForget();
+
         await Task.WhenAll(
         [
             serviceProvider.GetRequiredService<HotKeyOptions>().InitializeAsync().AsTask(),
-            serviceProvider.GetRequiredService<HutaoUserOptions>().InitializeAsync().AsTask(),
             serviceProvider.GetRequiredService<IMetadataService>().InitializeInternalAsync().AsTask(),
             serviceProvider.GetRequiredService<IQuartzService>().StartAsync()
         ]).ConfigureAwait(false);
 
         SentrySdk.AddBreadcrumb(BreadcrumbFactory.CreateInfo("Initialization completed", "Application"));
+    }
+
+    private async ValueTask ConfigureIpAddressAsync()
+    {
+        using IServiceScope scope = serviceProvider.CreateScope();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        await scope.ServiceProvider.GetRequiredService<SentryIpAddressEnricher>().ConfigureAsync(timeout.Token).ConfigureAwait(false);
     }
 
     private async ValueTask HandleProtocolActivationAsync(Uri uri, bool isRedirectTo)

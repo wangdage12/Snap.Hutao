@@ -25,6 +25,9 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     private readonly AsyncManualResetEvent infoEvent = new();
 
     private AuthTokenExpiration authTokenExpiration;
+    // Session state and its revision are written on the UI thread.
+    private long sessionRevision;
+    private bool userChangedSession;
 
     [GeneratedConstructor]
     public partial HutaoUserOptions(IServiceProvider serviceProvider);
@@ -92,6 +95,7 @@ internal sealed partial class HutaoUserOptions : ObservableObject
         using (await operationLock.LockAsync(nameof(GetAccessTokenAsync)).ConfigureAwait(false))
         {
             await loginEvent.WaitAsync().ConfigureAwait(false);
+            await taskContext.SwitchToMainThreadAsync();
 
             if (!IsLoggedIn)
             {
@@ -102,9 +106,10 @@ internal sealed partial class HutaoUserOptions : ObservableObject
             {
                 // Re-initialize to refresh the token
                 await InitializeAsync(token).ConfigureAwait(false);
+                await taskContext.SwitchToMainThreadAsync();
             }
 
-            if (!IsLoggedIn)
+            if (!IsLoggedIn || authTokenExpiration.ExpireAt < DateTimeOffset.UtcNow)
             {
                 return default;
             }
@@ -116,29 +121,58 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     // ThisCall:RefreshTokenAsync
     public async ValueTask InitializeAsync(CancellationToken token = default)
     {
+        await InitializeCoreAsync(false, token).ConfigureAwait(false);
+    }
+
+    public async ValueTask<bool> RestoreSessionOnStartupAsync(CancellationToken token)
+    {
+        try
+        {
+            return await InitializeCoreAsync(true, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            await taskContext.SwitchToMainThreadAsync();
+            if (userChangedSession)
+            {
+                return true;
+            }
+
+            throw;
+        }
+    }
+
+    private async ValueTask<bool> InitializeCoreAsync(bool startup, CancellationToken token)
+    {
         using (await operationLock.LockAsync(nameof(InitializeAsync)).ConfigureAwait(false))
         {
+            await taskContext.SwitchToMainThreadAsync();
+            if (startup && userChangedSession)
+            {
+                return true;
+            }
+
             string username = LocalSetting.Get(SettingKeys.PassportUserName, string.Empty);
             string refreshToken = LocalSetting.Get(SettingKeys.PassportRefreshToken, string.Empty);
+            long revision = sessionRevision;
 
-            if (string.IsNullOrEmpty(username))
+            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(refreshToken))
             {
                 loginEvent.Set();
                 infoEvent.Set();
-                return;
+                return true;
             }
 
-            if (!string.IsNullOrEmpty(refreshToken))
+            loginEvent.Reset();
+            infoEvent.Reset();
+            try
             {
-                loginEvent.Reset();
-                infoEvent.Reset();
-                await RefreshTokenAsync(username, refreshToken, token).ConfigureAwait(false);
+                return await RefreshTokenAsync(username, refreshToken, revision, startup, token).ConfigureAwait(false);
             }
-            else
+            finally
             {
                 loginEvent.Set();
                 infoEvent.Set();
-                return;
             }
         }
     }
@@ -162,7 +196,10 @@ internal sealed partial class HutaoUserOptions : ObservableObject
                 if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out TokenSet? tokenSet))
                 {
                     await taskContext.SwitchToMainThreadAsync();
-                    UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    if (!IsLoggedIn)
+                    {
+                        UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    }
                     loginEvent.Set();
                     infoEvent.Set();
                     return;
@@ -191,7 +228,10 @@ internal sealed partial class HutaoUserOptions : ObservableObject
                 if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out TokenSet? tokenSet))
                 {
                     await taskContext.SwitchToMainThreadAsync();
-                    UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    if (!IsLoggedIn)
+                    {
+                        UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    }
                     loginEvent.Set();
                     infoEvent.Set();
                     return;
@@ -246,26 +286,44 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     }
 
     // Remote:RefreshTokenAsync -> ThisCall:AcceptAuthTokenAsync
-    public async ValueTask RefreshTokenAsync(string username, string refreshToken, CancellationToken token = default)
+    private async ValueTask<bool> RefreshTokenAsync(string username, string refreshToken, long revision, bool startup, CancellationToken token)
     {
         using (await operationLock.LockAsync(nameof(RefreshTokenAsync)).ConfigureAwait(false))
         {
             using (IServiceScope scope = serviceProvider.CreateScope())
             {
                 HutaoPassportClient hutaoPassportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
-                HutaoResponse<TokenSet> response = await hutaoPassportClient.RefreshTokenAsync(refreshToken, token).ConfigureAwait(false);
-
-                if (!ResponseValidator.TryValidate(response, scope.ServiceProvider, out TokenSet? tokenSet))
+                HutaoResponse<TokenSet> response = await hutaoPassportClient.RefreshTokenAsync(refreshToken, token, !startup).ConfigureAwait(false);
+                await taskContext.SwitchToMainThreadAsync();
+                token.ThrowIfCancellationRequested();
+                if (revision != sessionRevision)
                 {
-                    LocalSetting.Set(SettingKeys.PassportRefreshToken, string.Empty);
-                    await taskContext.SwitchToMainThreadAsync();
-                    UserName = SH.ViewServiceHutaoUserLoginFailHint;
-                    loginEvent.Set();
-                    infoEvent.Set();
-                    return;
+                    return true;
                 }
 
-                await AcceptAuthTokenAsync(username, tokenSet, token).ConfigureAwait(false);
+                if (response.ReturnCode is Response.InternalFailure || response is { ReturnCode: 0, Data: null })
+                {
+                    return false;
+                }
+
+                TokenSet? tokenSet;
+                bool valid = startup
+                    ? ResponseValidator.TryValidateWithoutUINotification(response, out tokenSet)
+                    : ResponseValidator.TryValidate(response, scope.ServiceProvider, out tokenSet);
+                if (!valid || tokenSet is null)
+                {
+                    LocalSetting.Set(SettingKeys.PassportRefreshToken, string.Empty);
+                    sessionRevision++;
+                    UserName = SH.ViewServiceHutaoUserLoginFailHint;
+                    authTokenExpiration = default;
+                    IsLoggedIn = false;
+                    ClearUserInfo();
+                    loginEvent.Set();
+                    infoEvent.Set();
+                    return true;
+                }
+
+                return await AcceptAuthTokenAsync(username, tokenSet, token, startup, revision).ConfigureAwait(false);
             }
         }
     }
@@ -285,9 +343,16 @@ internal sealed partial class HutaoUserOptions : ObservableObject
 
             infoEvent.Reset();
 
-            if (await GetAccessTokenAsync(token).ConfigureAwait(false) is { } accessToken)
+            try
             {
-                await PrivateRefreshUserInfoAsync(accessToken, token).ConfigureAwait(false);
+                if (await GetAccessTokenAsync(token).ConfigureAwait(false) is { } accessToken)
+                {
+                    await PrivateRefreshUserInfoAsync(accessToken, token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                infoEvent.Set();
             }
         }
     }
@@ -369,49 +434,86 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     }
 
     // ThisCall:PrivateRefreshUserInfoAsync
-    private async ValueTask AcceptAuthTokenAsync(string username, TokenSet tokenSet, CancellationToken token = default)
+    private async ValueTask<bool> AcceptAuthTokenAsync(string username, TokenSet tokenSet, CancellationToken token = default, bool startup = false, long? expectedRevision = null)
     {
-        using (await operationLock.LockAsync(nameof(AcceptAuthTokenAsync)).ConfigureAwait(false))
+        await taskContext.SwitchToMainThreadAsync();
+        token.ThrowIfCancellationRequested();
+        if (expectedRevision.HasValue && expectedRevision.Value != sessionRevision)
         {
-            LocalSetting.Update(SettingKeys.PassportUserName, string.Empty, username);
-            LocalSetting.Update(SettingKeys.PassportRefreshToken, string.Empty, tokenSet.RefreshToken);
+            return true;
+        }
 
-            await taskContext.SwitchToMainThreadAsync();
-            UserName = username;
-            authTokenExpiration = new(tokenSet);
-            IsLoggedIn = true;
-            loginEvent.Set();
+        userChangedSession |= !expectedRevision.HasValue;
+        sessionRevision++;
+        LocalSetting.Update(SettingKeys.PassportUserName, string.Empty, username);
+        LocalSetting.Update(SettingKeys.PassportRefreshToken, string.Empty, tokenSet.RefreshToken);
 
-            await PrivateRefreshUserInfoAsync(tokenSet.AccessToken, token).ConfigureAwait(false);
+        if (!IsLoggedIn || !string.Equals(UserName, username, StringComparison.Ordinal))
+        {
+            ClearUserInfo();
+        }
+
+        UserName = username;
+        authTokenExpiration = new(tokenSet);
+        IsLoggedIn = true;
+        loginEvent.Set();
+        try
+        {
+            return await PrivateRefreshUserInfoAsync(tokenSet.AccessToken, token, startup).ConfigureAwait(false);
+        }
+        finally
+        {
+            infoEvent.Set();
         }
     }
 
     // Remote:GetUserInfoAsync
-    private async ValueTask PrivateRefreshUserInfoAsync(string accessToken, CancellationToken token = default)
+    private async ValueTask<bool> PrivateRefreshUserInfoAsync(string accessToken, CancellationToken token = default, bool startup = false)
     {
+        await taskContext.SwitchToMainThreadAsync();
+        long revision = sessionRevision;
+        if (!IsLoggedIn || accessToken != authTokenExpiration.AccessToken)
+        {
+            return true;
+        }
+
         using (await operationLock.LockAsync(nameof(PrivateRefreshUserInfoAsync)).ConfigureAwait(false))
         {
             using (IServiceScope scope = serviceProvider.CreateScope())
             {
                 await taskContext.SwitchToBackgroundAsync();
                 HutaoPassportClient passportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
-                Response<UserInfo> userInfoResponse = await passportClient.GetUserInfoAsync(accessToken, token).ConfigureAwait(false);
+                Response<UserInfo> userInfoResponse = await passportClient.GetUserInfoAsync(accessToken, token, !startup).ConfigureAwait(false);
+                await taskContext.SwitchToMainThreadAsync();
+                token.ThrowIfCancellationRequested();
+                if (revision != sessionRevision)
+                {
+                    return true;
+                }
 
                 UserInfo? userInfo;
                 try
                 {
-                    if (!ResponseValidator.TryValidate(userInfoResponse, scope.ServiceProvider, out userInfo))
+                    if (startup)
+                    {
+                        userInfo = userInfoResponse.ReturnCode is 0 ? userInfoResponse.Data : null;
+                    }
+                    else
+                    {
+                        ResponseValidator.TryValidate(userInfoResponse, scope.ServiceProvider, out userInfo);
+                    }
+
+                    if (userInfo is null)
                     {
                         infoEvent.Set();
-                        return;
+                        return false;
                     }
                 }
                 catch (ObjectDisposedException)
                 {
-                    return;
+                    return false;
                 }
 
-                await taskContext.SwitchToMainThreadAsync();
                 IsDeveloper = userInfo.IsLicensedDeveloper;
                 IsMaintainer = userInfo.IsMaintainer;
 
@@ -426,6 +528,7 @@ internal sealed partial class HutaoUserOptions : ObservableObject
                     : SH.ViewServiceHutaoUserCdnNotAllowedDescription;
 
                 infoEvent.Set();
+                return true;
             }
         }
     }
@@ -435,20 +538,27 @@ internal sealed partial class HutaoUserOptions : ObservableObject
     {
         using (await operationLock.LockAsync(nameof(LogoutOrUnregisterAsync)).ConfigureAwait(false))
         {
+            await taskContext.SwitchToMainThreadAsync();
+            userChangedSession = true;
+            sessionRevision++;
             LocalSetting.Set(SettingKeys.PassportUserName, string.Empty);
             LocalSetting.Set(SettingKeys.PassportRefreshToken, string.Empty);
 
-            await taskContext.SwitchToMainThreadAsync();
             authTokenExpiration = default;
             UserName = default;
             IsLoggedIn = false;
-            IsDeveloper = false;
-            IsMaintainer = false;
-            IsHutaoCloudAllowed = false;
-            CloudExpireAt = default;
-            IsHutaoCdnAllowed = false;
-            CdnExpireAt = default;
+            ClearUserInfo();
         }
+    }
+
+    private void ClearUserInfo()
+    {
+        IsDeveloper = false;
+        IsMaintainer = false;
+        IsHutaoCloudAllowed = false;
+        CloudExpireAt = default;
+        IsHutaoCdnAllowed = false;
+        CdnExpireAt = default;
     }
 
     private readonly struct AuthTokenExpiration

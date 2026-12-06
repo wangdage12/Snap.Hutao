@@ -7,7 +7,6 @@ using Snap.Hutao.Core.Logging;
 using Snap.Hutao.Core.Setting;
 using Snap.Hutao.Service;
 using Snap.Hutao.Service.BackgroundActivity;
-using Snap.Hutao.Service.Metadata;
 using Snap.Hutao.Service.Notification;
 using Snap.Hutao.Service.Update;
 using Snap.Hutao.UI.Xaml;
@@ -23,7 +22,7 @@ namespace Snap.Hutao.ViewModel;
 internal sealed partial class MainViewModel : Abstraction.ViewModel, IDisposable
 {
     private readonly ICurrentXamlWindowReference currentXamlWindowReference;
-    private readonly IMetadataService metadataService;
+    private readonly StartupRequestService startupRequestService;
     private readonly IUpdateService updateService;
     private readonly ITaskContext taskContext;
     private readonly IMessenger messenger;
@@ -58,13 +57,13 @@ internal sealed partial class MainViewModel : Abstraction.ViewModel, IDisposable
         base.Dispose();
     }
 
-    protected override async ValueTask<bool> LoadOverrideAsync(CancellationToken token)
+    protected override ValueTask<bool> LoadOverrideAsync(CancellationToken token)
     {
         ShowUpdateLogWindowAfterUpdate();
         NotifyIfDataFolderHasReparsePoint();
-        await CheckUpdateAsync().ConfigureAwait(false);
+        startupRequestService.RunAsync(SH.CoreStartupVersionUnavailable, CheckUpdateAsync, token).SafeForget();
 
-        return true;
+        return ValueTask.FromResult(true);
     }
 
     [Command("InvertAppThemeCommand")]
@@ -87,12 +86,18 @@ internal sealed partial class MainViewModel : Abstraction.ViewModel, IDisposable
         }
     }
 
-    private async ValueTask CheckUpdateAsync()
+    private async ValueTask<bool> CheckUpdateAsync(CancellationToken token)
     {
         SentrySdk.AddBreadcrumb(BreadcrumbFactory.CreateUI("Check for update", "MainViewModel.Command"));
 
-        CheckUpdateResult checkUpdateResult = await updateService.CheckUpdateAsync().ConfigureAwait(false);
-        await updateService.TriggerUpdateAsync(checkUpdateResult).ConfigureAwait(false);
+        CheckUpdateResult checkUpdateResult = await updateService.CheckUpdateAsync(token, false).ConfigureAwait(false);
+        if (checkUpdateResult.Kind is CheckUpdateResultKind.VersionApiInvalidResponse)
+        {
+            return false;
+        }
+
+        await updateService.TriggerUpdateAsync(checkUpdateResult, token).ConfigureAwait(false);
+        return true;
     }
 
     private void NotifyIfDataFolderHasReparsePoint()

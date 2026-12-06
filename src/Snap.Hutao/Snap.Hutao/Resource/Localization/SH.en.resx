@@ -4022,4 +4022,55 @@ Space Available: {2}</value>
   <data name="UIViewMainTitleBarInvertTheme" xml:space="preserve">
     <value>Invert Theme</value>
   </data>
+  <data name="CoreStartupRequestFailed" xml:space="preserve">
+    <value>Startup request failed</value>
+  </data>
+  <data name="CoreStartupRequestRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="CoreStartupMetadataUnavailable" xml:space="preserve">
+    <value>Metadata is temporarily unavailable. Retry when the connection is restored.</value>
+  </data>
+  <data name="CoreStartupMetadataCached" xml:space="preserve">
+    <value>Metadata could not be updated. Using local data.</value>
+  </data>
+  <data name="CoreStartupMetadataUpdated" xml:space="preserve">
+    <value>Metadata has been updated.</value>
+  </data>
+  <data name="ServiceMetadataActivityChecking" xml:space="preserve">
+    <value>Checking for metadata updates…</value>
+  </data>
+  <data name="ServiceMetadataActivityDownloading" xml:space="preserve">
+    <value>Downloading {0} / {1}</value>
+  </data>
+  <data name="ServiceMetadataActivityVerifying" xml:space="preserve">
+    <value>Verifying metadata…</value>
+  </data>
+  <data name="ServiceMetadataActivityExtracting" xml:space="preserve">
+    <value>Extracting metadata…</value>
+  </data>
+  <data name="ServiceMetadataActivityGit" xml:space="preserve">
+    <value>Updating from Git…</value>
+  </data>
+  <data name="ServiceMetadataActivityUpToDate" xml:space="preserve">
+    <value>Metadata is up to date.</value>
+  </data>
+  <data name="ServiceMetadataActivityLocal" xml:space="preserve">
+    <value>Using local metadata.</value>
+  </data>
+  <data name="ServiceMetadataActivityCanceled" xml:space="preserve">
+    <value>Metadata update canceled.</value>
+  </data>
+  <data name="ServiceMetadataActivityFailed" xml:space="preserve">
+    <value>Metadata update failed.</value>
+  </data>
+  <data name="CoreStartupAccountUnavailable" xml:space="preserve">
+    <value>Could not restore the cloud service session.</value>
+  </data>
+  <data name="CoreStartupVersionUnavailable" xml:space="preserve">
+    <value>Could not check for client updates.</value>
+  </data>
+  <data name="CoreStartupAnnouncementsUnavailable" xml:space="preserve">
+    <value>Could not load Snap Hutao announcements.</value>
+  </data>
 </root>

@@ -70,25 +70,18 @@ internal static class MetadataServiceImmutableDictionaryExtension
 
         public async ValueTask<ImmutableDictionary<MaterialId, DisplayItem>> GetIdToDisplayItemAndMaterialMapAsync(CancellationToken token = default)
         {
-            const string CacheKey = $"{nameof(MetadataService)}.Cache.{nameof(MetadataFileStrategies.DisplayItem)}+{nameof(MetadataFileStrategies.Material)}.Map.{nameof(MaterialId)}.{nameof(DisplayItem)}+{nameof(Material)}";
-            ImmutableDictionary<MaterialId, DisplayItem>? result = await metadataService.MemoryCache.GetOrCreateAsync(CacheKey, async entry =>
+            ImmutableDictionary<MaterialId, DisplayItem> displays = await metadataService.FromCacheAsDictionaryAsync<MaterialId, DisplayItem>(
+                MetadataFileStrategies.DisplayItem, item => item.Id, token).ConfigureAwait(false);
+            ImmutableDictionary<MaterialId, Material> materials = await metadataService.GetIdToMaterialMapAsync(token).ConfigureAwait(false);
+            ImmutableDictionary<MaterialId, DisplayItem>.Builder results = ImmutableDictionary.CreateBuilder<MaterialId, DisplayItem>();
+            results.AddRange(displays);
+
+            foreach ((MaterialId id, Material material) in materials)
             {
-                ImmutableDictionary<MaterialId, DisplayItem> displays = await metadataService.FromCacheAsDictionaryAsync<MaterialId, DisplayItem>(MetadataFileStrategies.DisplayItem, a => a.Id, token).ConfigureAwait(false);
-                ImmutableDictionary<MaterialId, Material> materials = await metadataService.GetIdToMaterialMapAsync(token).ConfigureAwait(false);
+                results[id] = material;
+            }
 
-                ImmutableDictionary<MaterialId, DisplayItem>.Builder results = ImmutableDictionary.CreateBuilder<MaterialId, DisplayItem>();
-                results.AddRange(displays);
-
-                foreach ((MaterialId id, DisplayItem material) in materials)
-                {
-                    results[id] = material;
-                }
-
-                return results.ToImmutable();
-            }).ConfigureAwait(false);
-
-            ArgumentNullException.ThrowIfNull(result);
-            return result;
+            return results.ToImmutable();
         }
 
         public ValueTask<ImmutableDictionary<HardChallengeScheduleId, HardChallengeSchedule>> GetIdToHardChallengeScheduleMapAsync(CancellationToken token = default)
@@ -219,27 +212,14 @@ internal static class MetadataServiceImmutableDictionaryExtension
 
         public async ValueTask<ImmutableDictionary<MaterialId, Combine>> GetResultMaterialIdToCombineMapAsync(CancellationToken token = default)
         {
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{MetadataFileStrategies.Combine.Name}.Map.{nameof(MaterialId)}.{nameof(Combine)}.PreferThreeToOne";
-            ImmutableDictionary<MaterialId, Combine>? result = await metadataService.MemoryCache.GetOrCreateAsync(cacheKey, async entry =>
-            {
-                ImmutableArray<Combine> array = await metadataService.FromCacheOrFileAsync<Combine>(MetadataFileStrategies.Combine, token).ConfigureAwait(false);
-                return CombineResultMaterialIdMapFactory.ToImmutableDictionary(array);
-            }).ConfigureAwait(false);
-
-            ArgumentNullException.ThrowIfNull(result);
-            return result;
+            ImmutableArray<Combine> array = await metadataService.FromCacheOrFileAsync<Combine>(MetadataFileStrategies.Combine, token).ConfigureAwait(false);
+            return CombineResultMaterialIdMapFactory.ToImmutableDictionary(array);
         }
 
         public async ValueTask<ImmutableArray<ImmutableArray<MaterialId>>> GetWeeklyBossMaterialInterchangeGroupsAsync(CancellationToken token = default)
         {
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{MetadataFileStrategies.Combine.Name}.WeeklyBossMaterialInterchangeGroups";
-            ImmutableArray<ImmutableArray<MaterialId>>? result = await metadataService.MemoryCache.GetOrCreateAsync(cacheKey, async entry =>
-            {
-                ImmutableArray<Combine> array = await metadataService.FromCacheOrFileAsync<Combine>(MetadataFileStrategies.Combine, token).ConfigureAwait(false);
-                return WeeklyBossMaterialInterchangeGroupsBuilder.Build(array);
-            }).ConfigureAwait(false);
-
-            return result ?? ImmutableArray<ImmutableArray<MaterialId>>.Empty;
+            ImmutableArray<Combine> array = await metadataService.FromCacheOrFileAsync<Combine>(MetadataFileStrategies.Combine, token).ConfigureAwait(false);
+            return WeeklyBossMaterialInterchangeGroupsBuilder.Build(array);
         }
 
         private ValueTask<ImmutableDictionary<TKey, TValue>> FromCacheAsDictionaryAsync<TKey, TValue>(MetadataFileStrategy strategy, CancellationToken token)
@@ -255,16 +235,17 @@ internal static class MetadataServiceImmutableDictionaryExtension
         {
             string keyName = TypeNameHelper.GetTypeDisplayName(typeof(TKey));
             string valueName = TypeNameHelper.GetTypeDisplayName(typeof(TValue));
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.Map.{keyName}.{valueName}";
-
-            ImmutableDictionary<TKey, TValue>? result = await metadataService.MemoryCache.GetOrCreateAsync(cacheKey, async entry =>
+            long version = metadataService.CacheVersion;
+            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.v{version}.Map.{keyName}.{valueName}";
+            if (metadataService.MemoryCache.TryGetValue(cacheKey, out ImmutableDictionary<TKey, TValue>? cached))
             {
-                ImmutableArray<TValue> array = await metadataService.FromCacheOrFileAsync<TValue>(strategy, token).ConfigureAwait(false);
-                return array.ToImmutableDictionaryIgnoringDuplicateKeys(keySelector); // There are duplicate name items
-            }).ConfigureAwait(false);
+                ArgumentNullException.ThrowIfNull(cached);
+                return cached;
+            }
 
-            ArgumentNullException.ThrowIfNull(result);
-            return result;
+            ImmutableArray<TValue> array = await metadataService.FromCacheOrFileAsync<TValue>(strategy, token).ConfigureAwait(false);
+            ImmutableDictionary<TKey, TValue> result = array.ToImmutableDictionaryIgnoringDuplicateKeys(keySelector);
+            return StoreForVersion(metadataService, cacheKey, version, result);
         }
 
         private async ValueTask<ImmutableDictionary<TKey, TValue>> FromCacheAsDictionaryAsync<TData, TKey, TValue>(MetadataFileStrategy strategy, Func<TData, TKey> keySelector, Func<TData, TValue> valueSelector, CancellationToken token)
@@ -273,23 +254,46 @@ internal static class MetadataServiceImmutableDictionaryExtension
         {
             string keyName = TypeNameHelper.GetTypeDisplayName(typeof(TKey));
             string valueName = TypeNameHelper.GetTypeDisplayName(typeof(TValue));
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.Map.{keyName}.{valueName}";
-
-            ImmutableDictionary<TKey, TValue>? result = await metadataService.MemoryCache.GetOrCreateAsync(cacheKey, async entry =>
+            long version = metadataService.CacheVersion;
+            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.v{version}.Map.{keyName}.{valueName}";
+            if (metadataService.MemoryCache.TryGetValue(cacheKey, out ImmutableDictionary<TKey, TValue>? cached))
             {
-                ImmutableArray<TData> array = await metadataService.FromCacheOrFileAsync<TData>(strategy, token).ConfigureAwait(false);
-                return array.ToImmutableDictionaryIgnoringDuplicateKeys(keySelector, valueSelector); // There are duplicate name items
-            }).ConfigureAwait(false);
+                ArgumentNullException.ThrowIfNull(cached);
+                return cached;
+            }
 
-            ArgumentNullException.ThrowIfNull(result);
-            return result;
+            ImmutableArray<TData> array = await metadataService.FromCacheOrFileAsync<TData>(strategy, token).ConfigureAwait(false);
+            ImmutableDictionary<TKey, TValue> result = array.ToImmutableDictionaryIgnoringDuplicateKeys(keySelector, valueSelector);
+            return StoreForVersion(metadataService, cacheKey, version, result);
         }
 
         private ValueTask<ImmutableDictionary<TKey, TValue>> FromCacheAsDictionaryAsync<TData, TKey, TValue>(MetadataFileStrategy strategy, Func<ImmutableArray<TData>, IEnumerable<(TKey Key, TValue Value)>> transform, CancellationToken token)
             where TKey : notnull
             where TData : class
         {
-            return FromCacheAsDictionaryAsync(metadataService, strategy, transform, kvp => kvp.Key, kvp => kvp.Value, token);
+            return FromTransformedCacheAsDictionaryAsync<TData, TKey, TValue>(metadataService, strategy, transform, token);
+        }
+
+        private async ValueTask<ImmutableDictionary<TKey, TValue>> FromTransformedCacheAsDictionaryAsync<TData, TKey, TValue>(
+            MetadataFileStrategy strategy,
+            Func<ImmutableArray<TData>, IEnumerable<(TKey Key, TValue Value)>> transform,
+            CancellationToken token)
+            where TKey : notnull
+            where TData : class
+        {
+            string keyName = TypeNameHelper.GetTypeDisplayName(typeof(TKey));
+            string valueName = TypeNameHelper.GetTypeDisplayName(typeof(TValue));
+            long version = metadataService.CacheVersion;
+            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.v{version}.Map.{keyName}.{valueName}";
+            if (metadataService.MemoryCache.TryGetValue(cacheKey, out ImmutableDictionary<TKey, TValue>? cached))
+            {
+                ArgumentNullException.ThrowIfNull(cached);
+                return cached;
+            }
+
+            ImmutableArray<TData> array = await metadataService.FromCacheOrFileAsync<TData>(strategy, token).ConfigureAwait(false);
+            ImmutableDictionary<TKey, TValue> result = transform(array).ToImmutableDictionaryIgnoringDuplicateKeys(item => item.Key, item => item.Value);
+            return StoreForVersion(metadataService, cacheKey, version, result);
         }
 
         private async ValueTask<ImmutableDictionary<TKey, TValue>> FromCacheAsDictionaryAsync<TData, TMiddle, TKey, TValue>(MetadataFileStrategy strategy, Func<ImmutableArray<TData>, IEnumerable<TMiddle>> transform, Func<TMiddle, TKey> keySelector, Func<TMiddle, TValue> valueSelector, CancellationToken token)
@@ -299,16 +303,31 @@ internal static class MetadataServiceImmutableDictionaryExtension
             string keyName = TypeNameHelper.GetTypeDisplayName(typeof(TKey));
             string middleName = TypeNameHelper.GetTypeDisplayName(typeof(TMiddle));
             string valueName = TypeNameHelper.GetTypeDisplayName(typeof(TValue));
-            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.Map.{keyName}.{middleName}.{valueName}";
-
-            ImmutableDictionary<TKey, TValue>? result = await metadataService.MemoryCache.GetOrCreateAsync(cacheKey, async entry =>
+            long version = metadataService.CacheVersion;
+            string cacheKey = $"{nameof(MetadataService)}.Cache.{strategy.Name}.v{version}.Map.{keyName}.{middleName}.{valueName}";
+            if (metadataService.MemoryCache.TryGetValue(cacheKey, out ImmutableDictionary<TKey, TValue>? cached))
             {
-                ImmutableArray<TData> array = await metadataService.FromCacheOrFileAsync<TData>(strategy, token).ConfigureAwait(false);
-                return transform(array).ToImmutableDictionaryIgnoringDuplicateKeys(keySelector, valueSelector); // There are duplicate name items
-            }).ConfigureAwait(false);
+                ArgumentNullException.ThrowIfNull(cached);
+                return cached;
+            }
 
-            ArgumentNullException.ThrowIfNull(result);
-            return result;
+            ImmutableArray<TData> array = await metadataService.FromCacheOrFileAsync<TData>(strategy, token).ConfigureAwait(false);
+            ImmutableDictionary<TKey, TValue> result = transform(array).ToImmutableDictionaryIgnoringDuplicateKeys(keySelector, valueSelector);
+            return StoreForVersion(metadataService, cacheKey, version, result);
+        }
+
+        private static TValue StoreForVersion<TValue>(IMetadataService service, string key, long version, TValue value)
+            where TValue : class
+        {
+            lock (service)
+            {
+                if (service.CacheVersion != version)
+                {
+                    return value;
+                }
+
+                return service.MemoryCache.Set(key, value);
+            }
         }
     }
 }

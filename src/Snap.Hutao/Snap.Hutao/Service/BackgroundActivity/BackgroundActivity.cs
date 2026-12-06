@@ -37,47 +37,26 @@ internal sealed partial class BackgroundActivity : ObservableObject
     [ObservableProperty]
     public partial int NotifyToken { get; private set; }
 
-    public async ValueTask UpdateAsync(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate)
+    public async ValueTask UpdateAsync(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate, double? progressValue = null)
     {
         await taskContext.SwitchToMainThreadAsync();
 
-        Description = description;
-        IsCompletedSuccessfully = isCompletedSuccessfully;
-        HasProgress = hasProgress;
-        IsIndeterminate = isIndeterminate;
+        SetState(description, isCompletedSuccessfully, isFaulted, hasProgress, isIndeterminate, progressValue);
     }
 
-    public async ValueTask UpdateAsync(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate, double progressValue)
+    public void Update(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate, double? progressValue = null, CancellationToken token = default)
     {
-        await taskContext.SwitchToMainThreadAsync();
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
 
-        Description = description;
-        IsCompletedSuccessfully = isCompletedSuccessfully;
-        HasProgress = hasProgress;
-        IsIndeterminate = isIndeterminate;
-        ProgressValue = progressValue;
-    }
-
-    public void Update(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate)
-    {
         taskContext.InvokeOnMainThread(() =>
         {
-            Description = description;
-            IsCompletedSuccessfully = isCompletedSuccessfully;
-            HasProgress = hasProgress;
-            IsIndeterminate = isIndeterminate;
-        });
-    }
-
-    public void Update(ITaskContext taskContext, string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate, double progressValue)
-    {
-        taskContext.InvokeOnMainThread(() =>
-        {
-            Description = description;
-            IsCompletedSuccessfully = isCompletedSuccessfully;
-            HasProgress = hasProgress;
-            IsIndeterminate = isIndeterminate;
-            ProgressValue = progressValue;
+            if (!token.IsCancellationRequested)
+            {
+                SetState(description, isCompletedSuccessfully, isFaulted, hasProgress, isIndeterminate, progressValue);
+            }
         });
     }
 
@@ -85,5 +64,18 @@ internal sealed partial class BackgroundActivity : ObservableObject
     {
         await taskContext.SwitchToMainThreadAsync();
         NotifyToken++;
+    }
+
+    private void SetState(string description, bool isCompletedSuccessfully, bool isFaulted, bool hasProgress, bool isIndeterminate, double? progressValue)
+    {
+        Description = description;
+        IsCompletedSuccessfully = isCompletedSuccessfully;
+        IsFaulted = isFaulted;
+        HasProgress = hasProgress;
+        IsIndeterminate = isIndeterminate;
+        if (progressValue is double value)
+        {
+            ProgressValue = value;
+        }
     }
 }

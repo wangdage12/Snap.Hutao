@@ -33,8 +33,9 @@ internal static class RepositoryExtension
                 Remote remote = repo.Network.Remotes.Add("origin", sourceUrl);
                 options.FetchOptions.UpdateFetchHead = false;
                 Commands.Fetch(repo, remote.Name, Array.Empty<string>(), options.FetchOptions, default);
-                Branch remoteBranch = repo.Branches["origin/main"];
-                Branch localBranch = repo.CreateBranch("main", remoteBranch.Tip);
+                string branch = options.BranchName ?? "main";
+                Branch remoteBranch = repo.Branches[$"origin/{branch}"];
+                Branch localBranch = repo.CreateBranch(branch, remoteBranch.Tip);
                 repo.Branches.Update(localBranch, b => b.TrackedBranch = remoteBranch.CanonicalName);
 
                 if (options.Checkout)

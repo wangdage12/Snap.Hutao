@@ -173,7 +173,7 @@ internal sealed partial class HutaoPassportClient
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
-    public async ValueTask<HutaoResponse<UserInfo>> GetUserInfoAsync(string? accessToken, CancellationToken token = default)
+    public async ValueTask<HutaoResponse<UserInfo>> GetUserInfoAsync(string? accessToken, CancellationToken token = default, bool notifyFailure = true)
     {
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
             .SetRequestUri(hutaoEndpointsFactory.Create().PassportUserInfo())
@@ -181,13 +181,13 @@ internal sealed partial class HutaoPassportClient
             .Get();
 
         HutaoResponse<UserInfo>? resp = await builder
-            .SendAsync<HutaoResponse<UserInfo>>(httpClient, token)
+            .SendAsync<HutaoResponse<UserInfo>>(httpClient, notifyFailure, token)
             .ConfigureAwait(false);
 
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
-    public async ValueTask<HutaoResponse<TokenSet>> RefreshTokenAsync(string refreshToken, CancellationToken token = default)
+    public async ValueTask<HutaoResponse<TokenSet>> RefreshTokenAsync(string refreshToken, CancellationToken token = default, bool notifyFailure = true)
     {
         Dictionary<string, string> data = new()
         {
@@ -199,7 +199,7 @@ internal sealed partial class HutaoPassportClient
             .PostJson(data);
 
         HutaoResponse<TokenSet>? resp = await builder
-            .SendAsync<HutaoResponse<TokenSet>>(httpClient, token)
+            .SendAsync<HutaoResponse<TokenSet>>(httpClient, notifyFailure, token)
             .ConfigureAwait(false);
 
         return Web.Response.Response.DefaultIfNull(resp);
