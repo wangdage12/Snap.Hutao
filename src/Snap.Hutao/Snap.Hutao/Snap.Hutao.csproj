@@ -249,6 +249,11 @@
     <Content Include="Resource\WelcomeView_Background.png" />
   </ItemGroup>
 
+  <!-- Copy application resources for the loose-file build used by the MSI. -->
+  <ItemGroup>
+    <Content Update="Assets\**\*;Resource\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Packages -->
   <ItemGroup>
     <!-- https://pkgs.dev.azure.com/dotnet/CommunityToolkit/_packaging/CommunityToolkit-Labs/nuget/v3/index.json -->
