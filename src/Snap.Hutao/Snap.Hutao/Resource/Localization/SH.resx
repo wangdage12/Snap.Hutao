@@ -2426,6 +2426,15 @@
   <data name="ViewPageAchievementImportFromEmbeddedYae" xml:space="preserve">
     <value>通过 Embedded Yae 从游戏内导入</value>
   </data>
+  <data name="ViewPageAchievementImportFromYae" xml:space="preserve">
+    <value>通过 Yae 导入成就</value>
+  </data>
+  <data name="ViewModelAchievementLaunchingYae" xml:space="preserve">
+    <value>正在下载并启动 Yae…</value>
+  </data>
+  <data name="ViewModelAchievementImportFromYaeOpenReleaseFailed" xml:space="preserve">
+    <value>无法打开 Yae 发布页。请在浏览器中打开 GitHub 上的 HolographicHat/Yae 发布页。</value>
+  </data>
   <data name="ViewPageAchievementImportFromFile" xml:space="preserve">
     <value>从 UIAF 文件导入</value>
   </data>

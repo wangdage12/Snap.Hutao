@@ -2345,6 +2345,15 @@ Space Available: {2}</value>
   <data name="ViewPageAchievementImportFromEmbeddedYae" xml:space="preserve">
     <value>Import from the game using Embedded Yae</value>
   </data>
+  <data name="ViewPageAchievementImportFromYae" xml:space="preserve">
+    <value>Import achievements with Yae</value>
+  </data>
+  <data name="ViewModelAchievementLaunchingYae" xml:space="preserve">
+    <value>Downloading and starting Yae…</value>
+  </data>
+  <data name="ViewModelAchievementImportFromYaeOpenReleaseFailed" xml:space="preserve">
+    <value>Could not open the Yae releases page. Open the releases page for HolographicHat/Yae on GitHub in your browser.</value>
+  </data>
   <data name="ViewPageAchievementImportFromFile" xml:space="preserve">
     <value>Import from UIAF file</value>
   </data>

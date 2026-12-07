@@ -337,9 +337,9 @@
                             <AppBarButton.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
                                     <MenuFlyoutItem
-                                        Command="{Binding ImportUIAFFromEmbeddedYaeCommand}"
+                                        Command="{Binding ImportUIAFFromYaeCommand}"
                                         Icon="{shuxm:FontIcon Glyph=&#xE7FC;}"
-                                        Text="{shuxm:ResourceString Name=ViewPageAchievementImportFromEmbeddedYae}"/>
+                                        Text="{shuxm:ResourceString Name=ViewPageAchievementImportFromYae}"/>
                                     <MenuFlyoutItem
                                         Command="{Binding ImportUIAFFromClipboardCommand}"
                                         Icon="{shuxm:FontIcon Glyph=&#xE77F;}"
