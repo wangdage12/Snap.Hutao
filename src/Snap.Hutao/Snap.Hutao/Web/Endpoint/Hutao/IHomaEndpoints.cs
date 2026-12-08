@@ -5,6 +5,7 @@ namespace Snap.Hutao.Web.Endpoint.Hutao;
 
 internal interface IHomaEndpoints :
     IHomaGachaLogEndpoints,
+    IHomaAchievementEndpoints,
     IHomaServiceEndpoints,
     IHomaPassportEndpoints,
     IHomaSpiralAbyssEndpoints,

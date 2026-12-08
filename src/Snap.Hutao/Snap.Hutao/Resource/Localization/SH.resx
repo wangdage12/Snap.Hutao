@@ -4194,4 +4194,46 @@
   <data name="CoreStartupAnnouncementsUnavailable" xml:space="preserve">
     <value>暂时无法加载胡桃公告。</value>
   </data>
+  <data name="ViewPageAchievementCloud" xml:space="preserve">
+    <value>云端</value>
+  </data>
+  <data name="ViewPageAchievementCloudUpload" xml:space="preserve">
+    <value>上传到云端</value>
+  </data>
+  <data name="ViewPageAchievementCloudSynchronize" xml:space="preserve">
+    <value>同步云端成就</value>
+  </data>
+  <data name="ViewPageAchievementCloudNoEntries" xml:space="preserve">
+    <value>云端没有成就存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudEntriesInvalid" xml:space="preserve">
+    <value>云端返回的成就存档列表格式无效，请稍后重试</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestore" xml:space="preserve">
+    <value>恢复此云端存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudDelete" xml:space="preserve">
+    <value>删除此云端存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreSuccess" xml:space="preserve">
+    <value>成就存档已从云端恢复</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteTitle" xml:space="preserve">
+    <value>删除云端成就存档</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteContent" xml:space="preserve">
+    <value>确定要删除云端存档 {0} 吗？</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreFromCloud" xml:space="preserve">
+    <value>从云端恢复存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudExpiresAt" xml:space="preserve">
+    <value>成就云服务有效期至</value>
+  </data>
+  <data name="ViewModelAchievementCloudRestoreProgress" xml:space="preserve">
+    <value>正在从云端恢复成就存档</value>
+  </data>
+  <data name="ViewModelAchievementCloudSyncProgress" xml:space="preserve">
+    <value>正在同步云端成就</value>
+  </data>
 </root>

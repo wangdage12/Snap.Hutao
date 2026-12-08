@@ -4082,4 +4082,46 @@ Space Available: {2}</value>
   <data name="CoreStartupAnnouncementsUnavailable" xml:space="preserve">
     <value>Could not load Snap Hutao announcements.</value>
   </data>
+  <data name="ViewPageAchievementCloud" xml:space="preserve">
+    <value>Cloud</value>
+  </data>
+  <data name="ViewPageAchievementCloudUpload" xml:space="preserve">
+    <value>Upload to cloud</value>
+  </data>
+  <data name="ViewPageAchievementCloudSynchronize" xml:space="preserve">
+    <value>Synchronize achievements</value>
+  </data>
+  <data name="ViewPageAchievementCloudNoEntries" xml:space="preserve">
+    <value>No achievement archives in cloud</value>
+  </data>
+  <data name="ViewPageAchievementCloudEntriesInvalid" xml:space="preserve">
+    <value>The cloud returned an invalid achievement archive list. Please retry later.</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestore" xml:space="preserve">
+    <value>Restore this cloud archive</value>
+  </data>
+  <data name="ViewPageAchievementCloudDelete" xml:space="preserve">
+    <value>Delete this cloud archive</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreSuccess" xml:space="preserve">
+    <value>Achievement archive restored from cloud</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteTitle" xml:space="preserve">
+    <value>Delete cloud achievement archive</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteContent" xml:space="preserve">
+    <value>Delete the cloud archive {0}?</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreFromCloud" xml:space="preserve">
+    <value>Restore archive from cloud</value>
+  </data>
+  <data name="ViewPageAchievementCloudExpiresAt" xml:space="preserve">
+    <value>Achievement cloud access expires on</value>
+  </data>
+  <data name="ViewModelAchievementCloudRestoreProgress" xml:space="preserve">
+    <value>Restoring achievement archive from cloud</value>
+  </data>
+  <data name="ViewModelAchievementCloudSyncProgress" xml:space="preserve">
+    <value>Synchronizing achievements</value>
+  </data>
 </root>

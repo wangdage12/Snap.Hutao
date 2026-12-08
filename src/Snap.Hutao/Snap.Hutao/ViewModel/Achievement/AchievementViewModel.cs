@@ -47,6 +47,8 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
     [GeneratedConstructor]
     public partial AchievementViewModel(IServiceProvider serviceProvider);
 
+    public partial AchievementCloudViewModel AchievementCloudViewModel { get; }
+
     public IAdvancedDbCollectionView<EntityArchive>? Archives
     {
         get;
@@ -111,6 +113,9 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
 
     protected override async ValueTask<bool> LoadOverrideAsync(CancellationToken token)
     {
+        AchievementCloudViewModel.RestoreCommand = RestoreCloudArchiveCommand;
+        AchievementCloudViewModel.CancellationToken = token;
+
         if (!await scopeContext.MetadataService.InitializeAsync().ConfigureAwait(false))
         {
             return false;
@@ -137,6 +142,30 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
         Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
 
         return true;
+    }
+
+    [Command("RestoreCloudArchiveCommand")]
+    private async Task RestoreCloudArchiveAsync(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        if (await AchievementCloudViewModel.RestoreAsync(name).ConfigureAwait(false) is not { } archive)
+        {
+            return;
+        }
+
+        await scopeContext.TaskContext.SwitchToMainThreadAsync();
+        if (Archives?.CurrentItem == archive)
+        {
+            await UpdateAchievementCollectionAsync(archive, achievementsTokenProvider.GetNewToken()).ConfigureAwait(false);
+        }
+        else
+        {
+            Archives?.MoveCurrentTo(archive);
+        }
     }
 
     protected override void UninitializeOverride()
@@ -250,6 +279,19 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
             : InfoBarMessage.Warning(SH.ViewModelExportWarningTitle, SH.ViewModelExportWarningMessage);
 
         scopeContext.Messenger.Send(message);
+    }
+
+    [Command("SynchronizeWithHutaoCloudCommand")]
+    private async Task SynchronizeWithHutaoCloudAsync()
+    {
+        if (Archives?.CurrentItem is { } archive && await AchievementCloudViewModel.SynchronizeAsync(archive).ConfigureAwait(false))
+        {
+            await scopeContext.TaskContext.SwitchToMainThreadAsync();
+            if (Archives?.CurrentItem == archive)
+            {
+                await UpdateAchievementCollectionAsync(archive, achievementsTokenProvider.GetNewToken()).ConfigureAwait(false);
+            }
+        }
     }
 
     [Command("ImportUIAFFromYaeCommand")]
