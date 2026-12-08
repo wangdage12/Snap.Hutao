@@ -29,6 +29,17 @@
         </Feature>
     </Package>
 
+    <Fragment>
+        <ComponentGroup Id="MainAppComponents" Directory="INSTALLFOLDER">
+            <Files Include="$(var.Snap.Hutao.TargetDir)**\*">
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)AppX\**" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)publish\**" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)AppxManifest.xml" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)*.appxrecipe" />
+            </Files>
+        </ComponentGroup>
+    </Fragment>
+
     <!-- 安装目录 -->
     <Fragment>
         <StandardDirectory Id="ProgramFiles64Folder">

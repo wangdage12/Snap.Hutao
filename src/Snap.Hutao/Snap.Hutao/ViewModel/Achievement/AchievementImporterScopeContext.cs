@@ -4,7 +4,6 @@
 using Snap.Hutao.Core.DataTransfer;
 using Snap.Hutao.Factory.ContentDialog;
 using Snap.Hutao.Factory.Picker;
-using Snap.Hutao.Service.Yae;
 
 namespace Snap.Hutao.ViewModel.Achievement;
 
@@ -24,7 +23,6 @@ internal sealed partial class AchievementImporterScopeContext
 
     public partial IServiceProvider ServiceProvider { get; }
 
-    public partial IYaeService YaeService { get; }
 
     public partial IMessenger Messenger { get; }
 }

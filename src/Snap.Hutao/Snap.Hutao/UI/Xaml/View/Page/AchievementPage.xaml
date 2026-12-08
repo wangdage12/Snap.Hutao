@@ -21,6 +21,143 @@
     <Page.Resources>
         <shux:BindingProxy x:Key="BindingProxy" DataContext="{Binding}"/>
 
+        <Flyout
+            x:Key="AchievementCloudFlyout"
+            Opening="OnAchievementCloudOpening"
+            Placement="Bottom">
+            <Flyout.FlyoutPresenterStyle>
+                <Style BasedOn="{StaticResource DefaultFlyoutPresenterStyle}" TargetType="FlyoutPresenter">
+                    <Setter Property="MinWidth" Value="280"/>
+                    <Setter Property="MaxWidth" Value="380"/>
+                    <Setter Property="MaxHeight" Value="480"/>
+                    <Setter Property="Padding" Value="0"/>
+                </Style>
+            </Flyout.FlyoutPresenterStyle>
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Grid>
+                    <shuxc:StandardView
+                    ShowCondition="{Binding AchievementCloudViewModel.Options.IsHutaoCloudAllowed}"
+                    Visibility="{Binding AchievementCloudViewModel.IsInitialized, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <shuxc:StandardView.EmptyContent>
+                        <StackPanel Padding="16" Spacing="12">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Text="{shuxm:ResourceString Name=ViewPageGachaLogHutaoCloudNotAllowed}"
+                                TextAlignment="Center"/>
+                            <Button
+                                HorizontalAlignment="Stretch"
+                                Command="{Binding AchievementCloudViewModel.NavigateToPassportCommand}"
+                                Content="{shuxm:ResourceString Name=ViewHutaoPassportHeader}"/>
+                        </StackPanel>
+                    </shuxc:StandardView.EmptyContent>
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Padding="12" Spacing="4">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{shuxm:ResourceString Name=ViewPageAchievementCloudExpiresAt}"
+                                TextAlignment="Center"/>
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Text="{Binding AchievementCloudViewModel.Options.CloudExpireAt}"
+                                TextAlignment="Center"/>
+                        </StackPanel>
+                        <Grid Grid.Row="1">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Text="{shuxm:ResourceString Name=ViewPageAchievementCloudNoEntries}"
+                                Visibility="{Binding AchievementCloudViewModel.HasNoEntries, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            <ScrollViewer Visibility="{Binding AchievementCloudViewModel.Entries.Count, Converter={StaticResource Int32ToVisibilityConverter}}">
+                                <ItemsControl ItemsSource="{Binding AchievementCloudViewModel.Entries}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="shva:AchievementCloudEntryViewModel">
+                                            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                            <Grid MinHeight="42" Padding="4,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock
+                                                    Grid.Column="0"
+                                                    VerticalAlignment="Center"
+                                                    Text="{Binding Name}"
+                                                    TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Margin="8,0"
+                                                    VerticalAlignment="Center"
+                                                    Opacity="0.7"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Text="{Binding ItemCount}"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                                    <Button
+                                                        Width="32"
+                                                        Height="32"
+                                                        Padding="0"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        AutomationProperties.Name="{shuxm:ResourceString Name=ViewPageAchievementCloudRestore}"
+                                                        Command="{Binding RestoreCommand}"
+                                                        CommandParameter="{Binding Name}"
+                                                        Content="&#xE896;"
+                                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                        IsEnabled="{Binding RestoreCommand, Converter={StaticResource EmptyObjectToBoolConverter}}"
+                                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageAchievementCloudRestore}"/>
+                                                    <Button
+                                                        Width="32"
+                                                        Height="32"
+                                                        Padding="0"
+                                                        AutomationProperties.Name="{shuxm:ResourceString Name=ViewPageAchievementCloudDelete}"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Command="{Binding DeleteCommand}"
+                                                        CommandParameter="{Binding Name}"
+                                                        Content="&#xE74D;"
+                                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageAchievementCloudDelete}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                        <StackPanel
+                            Grid.Row="2"
+                            Padding="12,8"
+                            Spacing="6"
+                            Visibility="{Binding Archives.CurrentItem, Converter={StaticResource EmptyObjectToVisibilityConverter}}">
+                            <Button
+                                HorizontalAlignment="Stretch"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Command="{Binding AchievementCloudViewModel.UploadCommand}"
+                                CommandParameter="{Binding Archives.CurrentItem}"
+                                Content="{shuxm:ResourceString Name=ViewPageAchievementCloudUpload}"/>
+                            <Button
+                                HorizontalAlignment="Stretch"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Command="{Binding SynchronizeWithHutaoCloudCommand}"
+                                Content="{shuxm:ResourceString Name=ViewPageAchievementCloudSynchronize}"/>
+                        </StackPanel>
+                    </Grid>
+                    </shuxc:StandardView>
+                    <shuxc:Loading
+                    IsLoading="{Binding AchievementCloudViewModel.IsInitialized, Converter={StaticResource BoolNegationConverter}}"
+                        Style="{ThemeResource DefaultLoadingCardStyle}"/>
+                </Grid>
+            </Border>
+        </Flyout>
+
         <DataTemplate x:Key="AchievementGoalListTemplate" x:DataType="shva:AchievementGoalView">
             <Grid Margin="0,6">
                 <Grid.ColumnDefinitions>
@@ -246,6 +383,11 @@
                             HorizontalAlignment="Stretch"
                             Command="{Binding AddArchiveCommand}"
                             Content="{shuxm:ResourceString Name=ViewPageAchievementAddArchive}"/>
+                        <Button
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Stretch"
+                            Content="{shuxm:ResourceString Name=ViewPageAchievementCloudRestoreFromCloud}"
+                            Flyout="{StaticResource AchievementCloudFlyout}"/>
                     </StackPanel>
                 </Border>
             </Border>
@@ -337,9 +479,9 @@
                             <AppBarButton.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
                                     <MenuFlyoutItem
-                                        Command="{Binding ImportUIAFFromEmbeddedYaeCommand}"
+                                        Command="{Binding ImportUIAFFromYaeCommand}"
                                         Icon="{shuxm:FontIcon Glyph=&#xE7FC;}"
-                                        Text="{shuxm:ResourceString Name=ViewPageAchievementImportFromEmbeddedYae}"/>
+                                        Text="{shuxm:ResourceString Name=ViewPageAchievementImportFromYae}"/>
                                     <MenuFlyoutItem
                                         Command="{Binding ImportUIAFFromClipboardCommand}"
                                         Icon="{shuxm:FontIcon Glyph=&#xE77F;}"
@@ -355,6 +497,10 @@
                             Command="{Binding ExportAsUIAFToFileCommand}"
                             Icon="{shuxm:FontIcon Glyph=&#xEDE1;}"
                             Label="{shuxm:ResourceString Name=ViewPageAchievementExportLabel}"/>
+                        <AppBarButton
+                            Icon="{shuxm:FontIcon Glyph=&#xE753;}"
+                            Label="{shuxm:ResourceString Name=ViewPageAchievementCloud}"
+                            Flyout="{StaticResource AchievementCloudFlyout}"/>
                         <AppBarSeparator/>
                         <AppBarToggleButton
                             Command="{Binding SortUncompletedSwitchCommand}"
@@ -366,6 +512,12 @@
                             Icon="{shuxm:FontIcon Glyph=&#xE8ED;}"
                             IsChecked="{Binding FilterDailyQuestItems, Mode=TwoWay}"
                             Label="{shuxm:ResourceString Name=ViewPageAchievementFilterDailyQuestItems}"/>
+                        <CommandBar.SecondaryCommands>
+                            <AppBarButton
+                                Command="{Binding AchievementCloudViewModel.OpenWebCommand}"
+                                Icon="{shuxm:FontIcon Glyph=&#xE774;}"
+                                Label="网页查看"/>
+                        </CommandBar.SecondaryCommands>
                     </CommandBar>
                 </Grid>
             </Border>

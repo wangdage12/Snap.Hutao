@@ -4,11 +4,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using Microsoft.UI.Xaml.Controls;
-using Snap.Hutao.Core;
 using Snap.Hutao.Core.Database;
 using Snap.Hutao.Core.ExceptionService;
 using Snap.Hutao.Core.IO;
 using Snap.Hutao.Core.Logging;
+using Snap.Hutao.Factory.ContentDialog;
 using Snap.Hutao.Factory.Picker;
 using Snap.Hutao.Model.InterChange.Achievement;
 using Snap.Hutao.Service.Achievement;
@@ -46,6 +46,8 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
 
     [GeneratedConstructor]
     public partial AchievementViewModel(IServiceProvider serviceProvider);
+
+    public partial AchievementCloudViewModel AchievementCloudViewModel { get; }
 
     public IAdvancedDbCollectionView<EntityArchive>? Archives
     {
@@ -111,6 +113,9 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
 
     protected override async ValueTask<bool> LoadOverrideAsync(CancellationToken token)
     {
+        AchievementCloudViewModel.RestoreCommand = RestoreCloudArchiveCommand;
+        AchievementCloudViewModel.CancellationToken = token;
+
         if (!await scopeContext.MetadataService.InitializeAsync().ConfigureAwait(false))
         {
             return false;
@@ -137,6 +142,30 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
         Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
 
         return true;
+    }
+
+    [Command("RestoreCloudArchiveCommand")]
+    private async Task RestoreCloudArchiveAsync(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        if (await AchievementCloudViewModel.RestoreAsync(name).ConfigureAwait(false) is not { } archive)
+        {
+            return;
+        }
+
+        await scopeContext.TaskContext.SwitchToMainThreadAsync();
+        if (Archives?.CurrentItem == archive)
+        {
+            await UpdateAchievementCollectionAsync(archive, achievementsTokenProvider.GetNewToken()).ConfigureAwait(false);
+        }
+        else
+        {
+            Archives?.MoveCurrentTo(archive);
+        }
     }
 
     protected override void UninitializeOverride()
@@ -252,21 +281,48 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
         scopeContext.Messenger.Send(message);
     }
 
-    [Command("ImportUIAFFromEmbeddedYaeCommand")]
-    private async Task ImportUIAFFromEmbeddedYaeAsync()
+    [Command("SynchronizeWithHutaoCloudCommand")]
+    private async Task SynchronizeWithHutaoCloudAsync()
     {
-        SentrySdk.AddBreadcrumb(BreadcrumbFactory2.CreateUI("Import UIAF", "AchievementViewModel.Command", [("source", "Embedded Yae")]));
-
-        if (!HutaoRuntime.IsProcessElevated)
+        if (Archives?.CurrentItem is { } archive && await AchievementCloudViewModel.SynchronizeAsync(archive).ConfigureAwait(false))
         {
-            await scopeContext.ContentDialogFactory.CreateForConfirmAsync(SH.ViewModelYaeProcessNotElevatedTitle, SH.ViewModelYaeProcessNotElevatedDescription).ConfigureAwait(false);
-            return;
+            await scopeContext.TaskContext.SwitchToMainThreadAsync();
+            if (Archives?.CurrentItem == archive)
+            {
+                await UpdateAchievementCollectionAsync(archive, achievementsTokenProvider.GetNewToken()).ConfigureAwait(false);
+            }
+        }
+    }
+
+    [Command("ImportUIAFFromYaeCommand")]
+    private async Task ImportUIAFFromYaeAsync()
+    {
+        ContentDialog dialog = await scopeContext.ContentDialogFactory
+            .CreateForIndeterminateProgressAsync(SH.ViewModelAchievementLaunchingYae)
+            .ConfigureAwait(false);
+        using (await scopeContext.ContentDialogFactory.BlockAsync(dialog).ConfigureAwait(false))
+        {
+            await scopeContext.TaskContext.SwitchToBackgroundAsync();
+            if (await scopeContext.YaeStandaloneLauncher.TryLaunchAsync().ConfigureAwait(false))
+            {
+                return;
+            }
         }
 
-        if (await scopeContext.AchievementImporter.FromEmbeddedYaeAsync(scopeContext).ConfigureAwait(false))
+        await scopeContext.TaskContext.SwitchToMainThreadAsync();
+        try
         {
-            await UpdateAchievementCollectionAsync(Archives?.CurrentItem, achievementsTokenProvider.GetNewToken()).ConfigureAwait(false);
+            if (await Launcher.LaunchUriAsync(new Uri("https://github.com/HolographicHat/Yae/releases/latest")))
+            {
+                return;
+            }
         }
+        catch (Exception ex)
+        {
+            scopeContext.Logger.LogWarning(ex, "Could not open the Yae releases page.");
+        }
+
+        scopeContext.Messenger.Send(InfoBarMessage.Warning(SH.ViewPageAchievementImportFromYae, SH.ViewModelAchievementImportFromYaeOpenReleaseFailed));
     }
 
     [Command("ImportUIAFFromClipboardCommand")]

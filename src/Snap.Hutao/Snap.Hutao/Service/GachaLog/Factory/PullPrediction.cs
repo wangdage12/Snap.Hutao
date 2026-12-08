@@ -26,7 +26,7 @@ internal sealed class PullPrediction
         await context.TaskContext.SwitchToBackgroundAsync();
         Response<GachaDistribution>? response = await context.GetGachaDistributionAsync().ConfigureAwait(false);
 
-        if (response is { ReturnCode: 0, Data: { } data })
+        if (response is { ReturnCode: 0, Data: { } data } && !data.Distribution.IsDefaultOrEmpty)
         {
             PredictResult result = PrivatePredict(data.Distribution, typedWishSummary);
             await barrier.SignalAndWaitAsync().ConfigureAwait(false);

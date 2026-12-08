@@ -159,4 +159,27 @@ internal sealed partial class AchievementService : IAchievementService
             List = entities.SelectAsArray(UIAFItem.From),
         };
     }
+
+    public async ValueTask<AchievementArchive> RestoreCloudArchiveAsync(string name, ImmutableArray<UIAFItem> items)
+    {
+        IAdvancedDbCollectionView<AchievementArchive> collection = await GetArchiveCollectionAsync().ConfigureAwait(false);
+        using (await archives.LockAsync().ConfigureAwait(false))
+        {
+            await taskContext.SwitchToMainThreadAsync();
+            AchievementArchive? existing = collection.Source.FirstOrDefault(archive => archive.Name == name);
+            AchievementArchive archive = existing ?? AchievementArchive.Create(name);
+
+            await taskContext.SwitchToBackgroundAsync();
+            achievementRepositoryOperation.RestoreCloudArchive(archive, items, existing is null);
+            viewCollectionCache.TryRemove(archive.InnerId, out _);
+
+            if (existing is null)
+            {
+                await taskContext.SwitchToMainThreadAsync();
+                collection.Add(archive);
+            }
+
+            return archive;
+        }
+    }
 }
