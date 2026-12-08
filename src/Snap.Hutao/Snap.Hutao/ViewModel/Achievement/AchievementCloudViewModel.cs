@@ -7,9 +7,11 @@ using Snap.Hutao.Service.Navigation;
 using Snap.Hutao.Service.Notification;
 using Snap.Hutao.UI.Xaml.View.Page;
 using Snap.Hutao.Web.Hutao.Achievement;
+using Snap.Hutao.Web.Hutao;
 using Snap.Hutao.Web.Hutao.Response;
 using Snap.Hutao.Web.Response;
 using System.Collections.Immutable;
+using Windows.System;
 
 namespace Snap.Hutao.ViewModel.Achievement;
 
@@ -23,6 +25,7 @@ internal sealed partial class AchievementCloudViewModel : Abstraction.ViewModel
     private readonly INavigationService navigationService;
     private readonly ITaskContext taskContext;
     private readonly IMessenger messenger;
+    private readonly IServiceProvider serviceProvider;
 
     [GeneratedConstructor]
     public partial AchievementCloudViewModel(IServiceProvider serviceProvider);
@@ -32,6 +35,26 @@ internal sealed partial class AchievementCloudViewModel : Abstraction.ViewModel
     public bool HasNoEntries { get; private set => SetProperty(ref field, value); }
 
     public partial HutaoUserOptions Options { get; }
+
+    [Command("OpenWebCommand")]
+    private async Task OpenWebAsync()
+    {
+        string? accessToken = await hutaoUserOptions.GetAccessTokenAsync(CancellationToken).ConfigureAwait(false);
+        if (accessToken is null)
+        {
+            return;
+        }
+
+        using IServiceScope scope = serviceProvider.CreateScope();
+        HutaoPassportClient passportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
+        HutaoResponse<WebLoginCode> response = await passportClient
+            .CreateWebLoginCodeAsync(accessToken, "achievement", CancellationToken)
+            .ConfigureAwait(false);
+        if (ResponseValidator.TryValidate(response, messenger, out WebLoginCode? result) && result is not null)
+        {
+            await Launcher.LaunchUriAsync(new Uri(result.Url));
+        }
+    }
 
     internal ICommand? RestoreCommand { get; set; }
 

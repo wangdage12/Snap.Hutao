@@ -395,6 +395,10 @@
                             Command="{Binding RemoveArchiveCommand}"
                             Icon="{shuxm:FontIcon Glyph=&#xE74D;}"
                             Label="{shuxm:ResourceString Name=ViewPageGachaLogRemoveArchiveAction}"/>
+                        <AppBarButton
+                            Command="{Binding HutaoCloudViewModel.OpenWebCommand}"
+                            Icon="{shuxm:FontIcon Glyph=&#xE774;}"
+                            Label="网页查看"/>
                     </CommandBar.SecondaryCommands>
                 </CommandBar>
             </Pivot.RightHeader>
