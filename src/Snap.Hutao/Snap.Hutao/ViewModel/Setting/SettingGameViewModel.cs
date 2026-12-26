@@ -66,7 +66,7 @@ internal sealed partial class SettingGameViewModel : Abstraction.ViewModel
     {
         try
         {
-            SetVideoAction(VideoAssetsMigration.GetLinkTarget(Path.Combine(game.DataDirectory, VideoAssetsMigration.DirectoryName)));
+            SetVideoAction(VideoAssetsMigration.GetLinkTarget(VideoAssetsMigration.GetGameVideoDirectory(game.DataDirectory)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or HutaoException)
         {
@@ -106,7 +106,7 @@ internal sealed partial class SettingGameViewModel : Abstraction.ViewModel
         using IGameFileSystem game = GameFileSystem.Create(gamePath, releaser);
         try
         {
-            string source = Path.Combine(game.DataDirectory, VideoAssetsMigration.DirectoryName);
+            string source = VideoAssetsMigration.GetGameVideoDirectory(game.DataDirectory);
             string? target = VideoAssetsMigration.GetLinkTarget(source);
             SetVideoAction(target);
             bool restore = target is not null;

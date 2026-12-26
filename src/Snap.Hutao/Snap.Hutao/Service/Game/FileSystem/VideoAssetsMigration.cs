@@ -15,6 +15,11 @@ internal static partial class VideoAssetsMigration
 {
     public const string DirectoryName = "VideoAssets";
 
+    public static string GetGameVideoDirectory(string dataDirectory)
+    {
+        return Path.Combine(dataDirectory, "StreamingAssets", DirectoryName);
+    }
+
     public static string? Move(string source, string destination, Action<double> progress, CancellationToken token)
     {
         if (!Path.IsPathFullyQualified(source) || !Path.IsPathFullyQualified(destination))

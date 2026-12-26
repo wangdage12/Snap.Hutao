@@ -23,19 +23,22 @@ namespace Snap.Hutao.Test
             }
 
             DirectoryInfo root = Directory.CreateTempSubdirectory();
-            string link = Path.Combine(root.FullName, "VideoAssets");
+            DirectoryInfo data = root.CreateSubdirectory("YuanShen_Data");
+            DirectoryInfo streaming = data.CreateSubdirectory("StreamingAssets");
+            string link = VideoAssetsMigration.GetGameVideoDirectory(data.FullName);
             string target = root.CreateSubdirectory("原有动画").FullName;
             string video = Path.Combine(target, "intro.usm");
             string other = root.CreateSubdirectory("other").FullName;
             try
             {
+                Assert.AreEqual(Path.Combine(streaming.FullName, "VideoAssets"), link);
                 Assert.IsNull(VideoAssetsMigration.GetLinkTarget(link));
                 Assert.IsNull(VideoAssetsMigration.GetLinkTarget(target));
                 if (scenario == "relative")
                 {
                     try
                     {
-                        Directory.CreateSymbolicLink(link, Path.GetFileName(target));
+                        Directory.CreateSymbolicLink(link, Path.GetRelativePath(streaming.FullName, target));
                     }
                     catch (IOException ex) when ((ex.HResult & 0xFFFF) == 1314)
                     {
@@ -92,7 +95,7 @@ namespace Snap.Hutao.Test
                 }
 
                 Assert.AreEqual("intro", File.ReadAllText(video));
-                Assert.IsEmpty(Directory.GetDirectories(root.FullName, "VideoAssets.*", new EnumerationOptions { MatchType = MatchType.Simple }));
+                Assert.IsEmpty(Directory.GetDirectories(streaming.FullName, "VideoAssets.*", new EnumerationOptions { MatchType = MatchType.Simple }));
             }
             finally
             {
@@ -117,9 +120,9 @@ namespace Snap.Hutao.Test
 
             DirectoryInfo origin = Directory.CreateTempSubdirectory();
             DirectoryInfo target = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N")));
+            string source = VideoAssetsMigration.GetGameVideoDirectory(Path.Combine(origin.FullName, "YuanShen_Data"));
             try
             {
-                string source = origin.CreateSubdirectory("VideoAssets").FullName;
                 string destination = Path.Combine(target.FullName, "VideoAssets");
                 Directory.CreateDirectory(Path.Combine(source, "sub"));
                 const string FileName = "sub/测试.usm";
@@ -148,10 +151,9 @@ namespace Snap.Hutao.Test
             }
             finally
             {
-                string link = Path.Combine(origin.FullName, "VideoAssets");
-                if (Directory.Exists(link) && Directory.ResolveLinkTarget(link, false) is not null)
+                if (Directory.Exists(source) && Directory.ResolveLinkTarget(source, false) is not null)
                 {
-                    Directory.Delete(link);
+                    Directory.Delete(source);
                 }
 
                 origin.Delete(true);
