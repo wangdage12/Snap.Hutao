@@ -12,6 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Snap.Hutao\Core\IO\Http\HutaoHostHandler.cs" Link="HutaoHostHandler.cs" />
+    <Compile Include="..\Snap.Hutao\Service\Game\FileSystem\VideoAssetsMigration.cs" Link="VideoAssetsMigration.cs" />
+    <Compile Include="..\Snap.Hutao\Service\Metadata\IMetadataServiceInitialization.cs" Link="Metadata\IMetadataServiceInitialization.cs" />
     <Compile Include="..\Snap.Hutao\Service\Metadata\MetadataFileStrategy.cs" Link="Metadata\MetadataFileStrategy.cs" />
   </ItemGroup>
 

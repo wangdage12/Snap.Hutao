@@ -59,7 +59,7 @@
     </Button.Resources>
 
     <mxi:Interaction.Behaviors>
-        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}"/>
+        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}" ReloadOnMetadataChange="True"/>
     </mxi:Interaction.Behaviors>
 
     <Grid

@@ -4124,4 +4124,49 @@ Space Available: {2}</value>
   <data name="ViewModelAchievementCloudSyncProgress" xml:space="preserve">
     <value>Synchronizing achievements</value>
   </data>
+  <data name="VideoMigrationTitle" xml:space="preserve">
+    <value>Move game cutscenes</value>
+  </data>
+  <data name="VideoMigrationDescription" xml:space="preserve">
+    <value>Copy VideoAssets to another drive, verify the files, then link the game folder and free the original space.</value>
+  </data>
+  <data name="VideoMigrationInvalid" xml:space="preserve">
+    <value>Choose a folder on another fixed drive that does not already contain VideoAssets.</value>
+  </data>
+  <data name="VideoMigrationUnavailable" xml:space="preserve">
+    <value>The cutscene folder is missing or unsupported: {0}</value>
+  </data>
+  <data name="VideoMigrationConfirm" xml:space="preserve">
+    <value>Move cutscenes to {0}? After verification, a link will replace the original files. Keep the game closed during the move and leave the destination in place afterward.</value>
+  </data>
+  <data name="VideoMigrationDone" xml:space="preserve">
+    <value>Moved cutscenes to {0}.</value>
+  </data>
+  <data name="VideoMigrationBackup" xml:space="preserve">
+    <value>The link is ready. Some original files remain in {0}.</value>
+  </data>
+  <data name="VideoMigrationSpace" xml:space="preserve">
+    <value>There is not enough space on the destination drive.</value>
+  </data>
+  <data name="VideoMigrationChanged" xml:space="preserve">
+    <value>The source folder or link changed. The operation stopped.</value>
+  </data>
+  <data name="VideoRestoreTitle" xml:space="preserve">
+    <value>Restore game cutscenes</value>
+  </data>
+  <data name="VideoRestoreDescription" xml:space="preserve">
+    <value>Linked to {0}. Restore the files to the game folder and keep the original copies.</value>
+  </data>
+  <data name="VideoRestoreUnavailable" xml:space="preserve">
+    <value>Cannot access the linked folder {0}. Check the drive and folder permissions, then try again.</value>
+  </data>
+  <data name="VideoRestoreConfirm" xml:space="preserve">
+    <value>Copy cutscenes from {0} back to {1}? After verification, the link will be removed and the original files kept. Keep the game closed during the restore.</value>
+  </data>
+  <data name="VideoRestoreDone" xml:space="preserve">
+    <value>Restored cutscenes to the game folder. The original files remain in {0}.</value>
+  </data>
+  <data name="VideoRestoreBackup" xml:space="preserve">
+    <value>Cutscenes restored. The old link could not be removed. Check {0}.</value>
+  </data>
 </root>

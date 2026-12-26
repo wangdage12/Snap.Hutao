@@ -139,7 +139,14 @@ internal sealed partial class AchievementViewModel : Abstraction.ViewModel, INav
 
         AchievementGoals = sortedGoals;
         Archives = archives;
-        Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
+        if (Archives.CurrentItem is not null)
+        {
+            OnCurrentArchiveChanged(this, null);
+        }
+        else
+        {
+            Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
+        }
 
         return true;
     }

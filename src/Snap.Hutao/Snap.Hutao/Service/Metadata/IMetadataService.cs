@@ -10,8 +10,6 @@ internal interface IMetadataService : IMetadataServiceInitialization
 {
     IMemoryCache MemoryCache { get; }
 
-    long CacheVersion { get; }
-
     ValueTask<ImmutableArray<T>> FromCacheOrFileAsync<T>(MetadataFileStrategy strategy, CancellationToken token)
         where T : class;
 

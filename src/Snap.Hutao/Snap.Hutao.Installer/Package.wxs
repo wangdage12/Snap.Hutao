@@ -3,15 +3,23 @@
     <Package
         Name="Snap.Hutao"
         Manufacturer="Millennium Science Technology R-D Inst"
-        Version="1.18.8.0"
+        Version="!(bind.fileVersion.HutaoExe)"
         UpgradeCode="121203be-60cb-408f-92cc-7080f6598e68"
-        Language="2052"
+        Language="!(loc.ProductLanguage)"
         Scope="perMachine">
 
-        <Property Id="ApplicationFolderName" Value="Snap.Hutao" />
-        <Property Id="WixAppFolder" Value="WixPerMachineFolder" />
+        <!-- Preserve the executable component GUID used by 1.18.8, including custom installs without ARPINSTALLLOCATION. -->
+        <Property Id="INSTALLFOLDER" Secure="yes" />
+        <Property Id="PREVIOUSINSTALLFOLDER" Secure="yes">
+            <!-- The component key path is a file. Without a FileSearch child, AppSearch returns its parent folder. -->
+            <ComponentSearch Id="FindHutaoFolder" Guid="{F6B3AF21-2A92-5E62-A3AE-622709448359}" Type="file" />
+        </Property>
+        <SetProperty Id="INSTALLFOLDER" Value="[PREVIOUSINSTALLFOLDER]" After="AppSearch" Sequence="both"
+                     Condition="NOT INSTALLFOLDER AND PREVIOUSINSTALLFOLDER" />
+        <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
 
-        <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" />
+        <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" Schedule="afterInstallInitialize"
+                      AllowSameVersionUpgrades="yes" IgnoreLanguage="yes" />
         <MediaTemplate EmbedCab="yes" />
 
         <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
@@ -31,7 +39,14 @@
 
     <Fragment>
         <ComponentGroup Id="MainAppComponents" Directory="INSTALLFOLDER">
+            <Component Id="HutaoExecutable" Guid="{F6B3AF21-2A92-5E62-A3AE-622709448359}">
+                <File Id="HutaoExe" Source="$(var.Snap.Hutao.TargetDir)Snap.Hutao.exe" KeyPath="yes" />
+            </Component>
             <Files Include="$(var.Snap.Hutao.TargetDir)**\*">
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)Snap.Hutao.exe" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)**\*.pfx" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)**\*.msix" />
+                <Exclude Files="$(var.Snap.Hutao.TargetDir)**\*.msi" />
                 <Exclude Files="$(var.Snap.Hutao.TargetDir)AppX\**" />
                 <Exclude Files="$(var.Snap.Hutao.TargetDir)publish\**" />
                 <Exclude Files="$(var.Snap.Hutao.TargetDir)AppxManifest.xml" />

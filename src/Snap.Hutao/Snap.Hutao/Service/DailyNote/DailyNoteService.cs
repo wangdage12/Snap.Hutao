@@ -27,6 +27,7 @@ internal sealed partial class DailyNoteService : IDailyNoteService, IRecipient<U
 
     private readonly AsyncLock entriesLock = new();
     private ObservableCollection<DailyNoteEntry>? entries;
+    private ImmutableArray<Model.Metadata.Chapter> chapters;
 
     [GeneratedConstructor]
     public partial DailyNoteService(IServiceProvider serviceProvider);
@@ -89,8 +90,20 @@ internal sealed partial class DailyNoteService : IDailyNoteService, IRecipient<U
                 }
 
                 entries = entryList.ToObservableCollection();
+                chapters = context.Chapters;
 
                 await PrivateRefreshDailyNotesAsync(forceRefresh, token).ConfigureAwait(false);
+            }
+
+            if (chapters != context.Chapters)
+            {
+                await taskContext.SwitchToMainThreadAsync();
+                foreach (DailyNoteEntry entry in entries)
+                {
+                    entry.ArchonQuestView = DailyNoteArchonQuestView.Create(entry.DailyNote, context.Chapters);
+                }
+
+                chapters = context.Chapters;
             }
 
             return entries;

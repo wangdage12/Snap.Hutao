@@ -789,6 +789,16 @@
                                     HeaderIcon="{shuxm:FontIcon Glyph=&#xE74D;}"
                                     IsClickEnabled="True"/>
                                 <cwc:SettingsCard
+                                    ActionIcon="{shuxm:FontIcon Glyph=&#xE76C;}"
+                                    ActionIconToolTip="{Binding VideoActionTitle}"
+                                    Command="{Binding MoveVideoAssetsCommand}"
+                                    Description="{Binding VideoActionDescription}"
+                                    Header="{Binding VideoActionTitle}"
+                                    HeaderIcon="{shuxm:FontIcon Glyph=&#xE8B2;}"
+                                    IsClickEnabled="True">
+                                    <ProgressRing Width="24" Height="24" IsActive="{Binding MoveVideoAssetsCommand.IsRunning}" IsIndeterminate="False" Value="{Binding VideoProgress}"/>
+                                </cwc:SettingsCard>
+                                <cwc:SettingsCard
                                     Description="{shuxm:ResourceString Name=ViewPageSettingLaunchForceUsingTouchScreenDescription}"
                                     Header="{shuxm:ResourceString Name=ViewPageSettingLaunchForceUsingTouchScreenHeader}"
                                     HeaderIcon="{shuxm:FontIcon Glyph=&#xEDA4;}">

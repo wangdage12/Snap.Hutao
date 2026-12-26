@@ -11,6 +11,7 @@ internal sealed partial class SettingPage : ScopedPage
     public SettingPage()
     {
         InitializeComponent();
+        Loaded += (_, _) => this.DataContext<SettingViewModel>()?.Game.RefreshVideoAction();
     }
 
     protected override void LoadingOverride()

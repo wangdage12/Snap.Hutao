@@ -90,7 +90,14 @@ internal sealed partial class GachaLogViewModel : Abstraction.ViewModel, IRecipi
                 await taskContext.SwitchToMainThreadAsync();
                 Archives = archives;
                 HutaoCloudViewModel.RetrieveCommand = RetrieveFromCloudCommand;
-                Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
+                if (Archives.CurrentItem is not null)
+                {
+                    OnCurrentArchiveChanged(this, null);
+                }
+                else
+                {
+                    Archives.MoveCurrentTo(Archives.Source.SelectedOrFirstOrDefault());
+                }
             }
 
             // When `Archives.CurrentItem` is not null, the `Initialization` actually completed in
@@ -342,9 +349,15 @@ internal sealed partial class GachaLogViewModel : Abstraction.ViewModel, IRecipi
         try
         {
             ArgumentNullException.ThrowIfNull(metadataContext);
-            GachaStatistics statistics = await gachaLogService.GetStatisticsAsync(metadataContext, archive).ConfigureAwait(false);
+            GachaLogServiceMetadataContext context = metadataContext;
+            GachaStatistics statistics = await gachaLogService.GetStatisticsAsync(context, archive).ConfigureAwait(false);
 
             await taskContext.SwitchToMainThreadAsync();
+            if (!ReferenceEquals(context, metadataContext) || Archives?.CurrentItem != archive)
+            {
+                return;
+            }
+
             Statistics = statistics;
             IsInitialized = true;
         }

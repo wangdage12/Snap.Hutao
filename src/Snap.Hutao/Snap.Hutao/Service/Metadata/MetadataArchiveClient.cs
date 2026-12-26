@@ -24,7 +24,7 @@ internal sealed partial class MetadataArchiveClient
     private const long MaximumExtractedSize = 2 * MaximumArchiveSize;
     private const int DownloadConnections = 4;
     private const int MaxPartRetries = 8;
-    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(HutaoHosts.TimeoutSeconds);
     private static readonly TimeSpan ArchiveRefreshTimeout = TimeSpan.FromMinutes(10);
 
     private readonly BackgroundActivityOptions backgroundActivityOptions;
@@ -57,8 +57,9 @@ internal sealed partial class MetadataArchiveClient
         MetadataRelease? release;
         using (CancellationTokenSource queryTimeout = CancellationTokenSource.CreateLinkedTokenSource(token))
         {
-            queryTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+            queryTimeout.CancelAfter(HutaoHosts.RequestBudget);
             using HttpRequestMessage request = CreateRequest(endpoint);
+            request.Headers.CacheControl = new() { NoCache = true };
             using HttpResponseMessage response = await client.SendAsync(request, queryTimeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             MetadataReleaseResponse? payload = await response.Content.ReadFromJsonAsync<MetadataReleaseResponse>(queryTimeout.Token).ConfigureAwait(false);
@@ -89,13 +90,25 @@ internal sealed partial class MetadataArchiveClient
         {
             BackgroundActivity.BackgroundActivity activity = backgroundActivityOptions.MetadataInitialization;
             DownloadProgress progress = new(activity, taskContext, release.Size);
-            await DownloadAsync(client, downloadUri, release, archivePath, progress, token).ConfigureAwait(false);
+            Uri apiArchive = new(endpoint, $"zip/{release.Sha256}.zip");
+            try
+            {
+                await DownloadAsync(client, downloadUri, release, archivePath, progress, token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (downloadUri != apiArchive && ex is HttpRequestException or DownloadInterruptedException or InvalidDataException)
+            {
+                // A manifest may advertise an external CDN. The API also serves the verified archive.
+                token.ThrowIfCancellationRequested();
+                File.Delete(archivePath);
+                await DownloadAsync(client, apiArchive, release, archivePath, progress, token).ConfigureAwait(false);
+            }
+
             token.ThrowIfCancellationRequested();
 
             await activity.UpdateAsync(taskContext, SH.ServiceMetadataActivityExtracting, false, false, true, true, 0).ConfigureAwait(false);
             using (ZipArchive archive = ZipFile.OpenRead(archivePath))
             {
-            if (archive.Entries.Any(static entry => !entry.FullName.StartsWith("Genshin/", StringComparison.Ordinal)))
+                if (archive.Entries.Any(static entry => !entry.FullName.StartsWith("Genshin/", StringComparison.Ordinal)))
                 {
                     throw new InvalidDataException("Invalid metadata archive contents.");
                 }
@@ -178,19 +191,21 @@ internal sealed partial class MetadataArchiveClient
                 long offset = size * part / parts;
                 long end = (size * (part + 1) / parts) - 1;
                 HttpResponseMessage? initial = part == 0 ? first : null;
+                int previousHost = -1;
                 for (int retries = 0; ; retries++)
                 {
                     partToken.ThrowIfCancellationRequested();
                     try
                     {
                         using HttpResponseMessage response = initial
-                            ?? await SendDownloadRequestAsync(client, uri, offset, end, partToken).ConfigureAwait(false);
+                            ?? await SendDownloadRequestAsync(client, uri, offset, end, partToken, previousHost).ConfigureAwait(false);
                         ValidateRange(response, offset, end, size);
                         await CopyPartAsync(response, output, offset, end + 1, progress, partToken).ConfigureAwait(false);
                         return;
                     }
                     catch (DownloadInterruptedException ex) when (retries < MaxPartRetries && ex.Offset <= end)
                     {
+                        previousHost = ex.Host;
                         offset = ex.Offset;
                         initial = null;
                     }
@@ -252,7 +267,7 @@ internal sealed partial class MetadataArchiveClient
         }
     }
 
-    private static async Task<HttpResponseMessage> SendDownloadRequestAsync(HttpClient client, Uri uri, long? start, long? end, CancellationToken token)
+    private static async Task<HttpResponseMessage> SendDownloadRequestAsync(HttpClient client, Uri uri, long? start, long? end, CancellationToken token, int previousHost = -1)
     {
         using HttpRequestMessage request = CreateRequest(uri);
         if (start.HasValue)
@@ -260,10 +275,11 @@ internal sealed partial class MetadataArchiveClient
             request.Headers.Range = new RangeHeaderValue(start, end);
         }
 
+        request.Options.Set(HutaoHostHandler.DownloadHost, previousHost);
         request.Headers.AcceptEncoding.ParseAdd("identity");
 
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(DownloadIdleTimeout);
+        timeout.CancelAfter(HutaoHostHandler.Handles(uri) ? HutaoHosts.RequestBudget : DownloadIdleTimeout);
         try
         {
             return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
@@ -293,6 +309,8 @@ internal sealed partial class MetadataArchiveClient
             throw new InvalidDataException("The metadata ZIP response has an unexpected length.");
         }
 
+        int host = response.RequestMessage is { } request && HutaoHostHandler.Handles(request.RequestUri)
+            && request.Options.TryGetValue(HutaoHostHandler.DownloadHost, out int index) ? index : -1;
         using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         byte[] buffer = new byte[81920];
@@ -306,22 +324,27 @@ internal sealed partial class MetadataArchiveClient
             }
             catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
             {
-                throw new DownloadInterruptedException(offset, "Timed out reading the metadata ZIP response body.", ex);
+                throw new DownloadInterruptedException(host, offset, "Timed out reading the metadata ZIP response body.", ex);
             }
             catch (IOException ex) when (!token.IsCancellationRequested)
             {
-                throw new DownloadInterruptedException(offset, "The metadata ZIP response ended unexpectedly.", ex);
+                throw new DownloadInterruptedException(host, offset, "The metadata ZIP response ended unexpectedly.", ex);
             }
             timeout.CancelAfter(Timeout.InfiniteTimeSpan);
 
             if (read == 0 && offset == endExclusive)
             {
+                if (host >= 0)
+                {
+                    HutaoHosts.Shared.Report(host, true);
+                }
+
                 return;
             }
 
             if (read == 0)
             {
-                throw new DownloadInterruptedException(offset, "The metadata ZIP response ended unexpectedly.");
+                throw new DownloadInterruptedException(host, offset, "The metadata ZIP response ended unexpectedly.");
             }
 
             if (read > endExclusive - offset)
@@ -381,9 +404,22 @@ internal sealed partial class MetadataArchiveClient
         }
     }
 
-    private sealed class DownloadInterruptedException(long offset, string message, Exception? inner = null) : IOException(message, inner)
+    private sealed class DownloadInterruptedException : IOException
     {
-        public long Offset { get; } = offset;
+        public DownloadInterruptedException(int host, long offset, string message, Exception? inner = null)
+            : base(message, inner)
+        {
+            Host = host;
+            Offset = offset;
+            if (host >= 0)
+            {
+                HutaoHosts.Shared.Report(host, false);
+            }
+        }
+
+        public int Host { get; }
+
+        public long Offset { get; }
     }
 
     private sealed record MetadataReleaseResponse(int Code, MetadataRelease? Data);
