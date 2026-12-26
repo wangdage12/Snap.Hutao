@@ -173,6 +173,20 @@ internal sealed partial class HutaoPassportClient
         return Web.Response.Response.DefaultIfNull(resp);
     }
 
+    public async ValueTask<HutaoResponse<WebLoginCode>> CreateWebLoginCodeAsync(string? accessToken, string page, CancellationToken token = default)
+    {
+        HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()
+            .SetRequestUri(hutaoEndpointsFactory.Create().PassportWebLoginCode())
+            .SetAccessToken(accessToken)
+            .PostJson(new { Page = page });
+
+        HutaoResponse<WebLoginCode>? response = await builder
+            .SendAsync<HutaoResponse<WebLoginCode>>(httpClient, token)
+            .ConfigureAwait(false);
+
+        return Web.Response.Response.DefaultIfNull(response);
+    }
+
     public async ValueTask<HutaoResponse<UserInfo>> GetUserInfoAsync(string? accessToken, CancellationToken token = default, bool notifyFailure = true)
     {
         HttpRequestMessageBuilder builder = httpRequestMessageBuilderFactory.Create()

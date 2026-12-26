@@ -14,10 +14,11 @@
 - 大部分注入功能以第三方工具形式提供，点击即用
 - 永久免费的云抽卡日志
 
-有条件的话可以加入discord服务器：https://discord.gg/ucH3mgeWpQ
+> [!WARNING]
+> 该项目开发和原项目、其他分支版本无关，该项目已整改类似项目的注入问题，该项目注入只限于调用其他项目的功能，自身不绕过任何游戏安全限制。  
+> 对于账户登录方面，此类功能均由用户主动提供账户数据，所有操作都在用户设备上进行，完全不会上传或者由他人读取用户相关游戏账户，且未提供任何突破正常使用范畴、影响用户账户的功能。
 
-**English**  
-Snap Hutao is an open-source Genshin Impact toolkit under MIT license, designed for modern Windows platform to improve the gaming experience for desktop players.
+有条件的话可以加入discord服务器：https://discord.gg/ucH3mgeWpQ
 
 ---
 
@@ -42,7 +43,7 @@ Snap Hutao is an open-source Genshin Impact toolkit under MIT license, designed 
 
 **目前元数据的编写进度：**
 
-| 项目（V6.4） | 是否完成     |
+| 项目 | 是否完成     |
 | ----------- | ----------- |
 | 总体数据 | ✔️ |
 

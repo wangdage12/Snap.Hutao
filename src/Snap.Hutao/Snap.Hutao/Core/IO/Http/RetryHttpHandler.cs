@@ -15,7 +15,7 @@ internal sealed partial class RetryHttpHandler : DelegatingHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (request.Options.TryGetValue(DisableRetry, out bool skipRetry) && skipRetry)
+        if (HutaoHostHandler.Handles(request.RequestUri) || (request.Options.TryGetValue(DisableRetry, out bool skipRetry) && skipRetry))
         {
             return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }

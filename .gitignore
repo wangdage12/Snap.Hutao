@@ -29,3 +29,8 @@ src/Snap.Hutao/Snap.Hutao/AppPackages
 /src/Snap.Hutao/Snap.Hutao.Installer/bin/x64/Release/en-US
 /src/Snap.Hutao/Snap.Hutao.Installer/bin
 src/Snap.Hutao/UpgradeLog.htm
+
+# Local signing key renewal
+Snap.Hutao_LongTerm.pfx
+
+RenewSigningCertificate.cs

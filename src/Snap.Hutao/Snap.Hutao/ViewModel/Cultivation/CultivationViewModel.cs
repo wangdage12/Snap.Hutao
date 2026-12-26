@@ -118,12 +118,17 @@ internal sealed partial class CultivationViewModel : Abstraction.ViewModel, IRec
         {
             IAdvancedDbCollectionView<CultivateProject> projects = await cultivationService.GetProjectCollectionAsync().ConfigureAwait(false);
             await taskContext.SwitchToMainThreadAsync();
+            // Select before attaching the event handler. A metadata reload keeps the current project.
+            if (projects.CurrentItem is null)
+            {
+                projects.MoveCurrentTo(projects.Source.SelectedOrFirstOrDefault());
+            }
+
             Projects = projects;
-            Projects.MoveCurrentTo(Projects.Source.SelectedOrFirstOrDefault());
         }
 
         // Force update when re-entering the page
-        if (Projects.CurrentItem is not null && CultivateEntries is null)
+        if (Projects.CurrentItem is not null)
         {
             await UpdateEntryCollectionAsync(Projects.CurrentItem).ConfigureAwait(false);
         }

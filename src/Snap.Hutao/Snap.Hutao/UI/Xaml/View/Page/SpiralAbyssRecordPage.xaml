@@ -23,7 +23,7 @@
     mc:Ignorable="d">
 
     <mxi:Interaction.Behaviors>
-        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}"/>
+        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}" ReloadOnMetadataChange="True"/>
     </mxi:Interaction.Behaviors>
 
     <shuxc:ScopedPage.Resources>
@@ -536,7 +536,7 @@
             <PivotItem Header="{shuxm:ResourceString Name=ViewSpiralAbyssHutaoStatistics}">
                 <Grid DataContext="{Binding HutaoSpiralAbyssDatabaseViewModel}">
                     <mxi:Interaction.Behaviors>
-                        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}"/>
+                        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}" ReloadOnMetadataChange="True"/>
                     </mxi:Interaction.Behaviors>
 
                     <Grid.Resources>

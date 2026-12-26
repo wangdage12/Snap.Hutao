@@ -9,5 +9,5 @@ internal sealed class GachaDistribution
 {
     public long TotalValidPulls { get; set; }
 
-    public ImmutableArray<PullCount> Distribution { get; set; } = default!;
+    public ImmutableArray<PullCount> Distribution { get; set; } = [];
 }

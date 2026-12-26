@@ -1,6 +1,7 @@
 using Snap.Hutao.Core;
 using Snap.Hutao.Core.DependencyInjection.Annotation.HttpClient;
 using Snap.Hutao.Core.ExceptionService;
+using Snap.Hutao.Core.IO.Http;
 using Snap.Hutao.Service.Notification;
 using Snap.Hutao.Web.Request.Builder;
 using Snap.Hutao.Web.Request.Builder.Abstraction;
@@ -19,7 +20,7 @@ namespace Snap.Hutao.Service.ThirdPartyTool;
 [Service(ServiceLifetime.Singleton, typeof(IThirdPartyToolService))]
 internal sealed partial class ThirdPartyToolService : IThirdPartyToolService
 {
-    private const string ApiBaseUrl = "https://htserver.wdg12.work/api";
+    private const string ApiBaseUrl = HutaoHosts.ApiRoot;
     private const string ToolsEndpoint = "/tools";
     private const string ToolInfoFileName = "tool_info.json";
 

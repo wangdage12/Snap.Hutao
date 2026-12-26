@@ -4,8 +4,10 @@
 using Microsoft.EntityFrameworkCore;
 using Snap.Hutao.Core.Database;
 using Snap.Hutao.Core.ExceptionService;
+using Snap.Hutao.Model.Entity;
 using Snap.Hutao.Model.Entity.Database;
 using Snap.Hutao.Model.InterChange.Achievement;
+using Snap.Hutao.Model.Intrinsic;
 using Snap.Hutao.Service.Abstraction;
 using System.Collections.Immutable;
 using EntityAchievement = Snap.Hutao.Model.Entity.Achievement;
@@ -161,6 +163,44 @@ internal sealed partial class AchievementRepositoryOperation
             logger.LogInformation("Overwrite Operation Complete, Add: {Add}, Update: {Update}, Remove: {Remove}", add, update, remove);
             return new(add, update, remove);
         }
+    }
+
+    public void RestoreCloudArchive(AchievementArchive archive, ImmutableArray<UIAFItem> items, bool createArchive)
+    {
+        using IServiceScope scope = serviceProvider.CreateScope();
+        AppDbContext appDbContext = scope.GetAppDbContext();
+        if (createArchive)
+        {
+            archive.InnerId = Guid.NewGuid();
+            appDbContext.AchievementArchives.Add(archive);
+        }
+
+        Guid archiveId = archive.InnerId;
+        Dictionary<uint, EntityAchievement> existing = createArchive
+            ? []
+            : appDbContext.Achievements.Where(achievement => achievement.ArchiveId == archiveId).ToDictionary(achievement => achievement.Id);
+
+        foreach (UIAFItem item in items)
+        {
+            if (!existing.TryGetValue(item.Id, out EntityAchievement? achievement))
+            {
+                achievement = EntityAchievement.Create(archiveId, item);
+                existing.Add(item.Id, achievement);
+                appDbContext.Achievements.Add(achievement);
+                continue;
+            }
+
+            // Match the cloud merge order when restoring over a local archive.
+            (AchievementStatus, uint, long) incoming = (item.Status, item.Current, item.Timestamp);
+            if (incoming.CompareTo((achievement.Status, achievement.Current, achievement.Time.ToUnixTimeSeconds())) > 0)
+            {
+                achievement.Status = item.Status;
+                achievement.Current = item.Current;
+                achievement.Time = DateTimeOffset.FromUnixTimeSeconds(item.Timestamp).ToLocalTime();
+            }
+        }
+
+        appDbContext.SaveChanges();
     }
 
     private static ImmutableArray<EntityAchievement> LoadAchievements(AppDbContext appDbContext, Guid archiveId)

@@ -9,7 +9,6 @@ using Snap.Hutao.Model.InterChange.Achievement;
 using Snap.Hutao.Service.Achievement;
 using Snap.Hutao.Service.Notification;
 using Snap.Hutao.UI.Xaml.View.Dialog;
-using Snap.Hutao.ViewModel.Game;
 using EntityAchievementArchive = Snap.Hutao.Model.Entity.AchievementArchive;
 
 namespace Snap.Hutao.ViewModel.Achievement;
@@ -39,29 +38,6 @@ internal sealed partial class AchievementImporter
         catch (Exception ex)
         {
             scopeContext.Messenger.Send(InfoBarMessage.Error(SH.ViewModelImportFromClipboardErrorTitle, ex));
-            return false;
-        }
-
-        return await TryImportAsync(context, archive, uiaf).ConfigureAwait(false);
-    }
-
-    public async ValueTask<bool> FromEmbeddedYaeAsync(AchievementViewModelScopeContext context)
-    {
-        if (await context.AchievementService.GetArchiveCollectionAsync().ConfigureAwait(false) is not { CurrentItem: { } archive })
-        {
-            scopeContext.Messenger.Send(InfoBarMessage.Warning(SH.ViewModelImportWarningTitle, SH.ViewModelImportWarningMessage2));
-            return false;
-        }
-
-        EmbeddedYaeLaunchExecutionViewModel viewModel = context.ServiceProvider.GetRequiredService<EmbeddedYaeLaunchExecutionViewModel>();
-        if (!await viewModel.InitializeAsync().ConfigureAwait(false))
-        {
-            return false;
-        }
-
-        if (await scopeContext.YaeService.GetAchievementAsync(viewModel).ConfigureAwait(false) is not { } uiaf)
-        {
-            scopeContext.Messenger.Send(InfoBarMessage.Warning(SH.ServiceYaeEmbeddedYaeErrorTitle, SH.ViewModelImportByEmbeddedYaeErrorMessage));
             return false;
         }
 

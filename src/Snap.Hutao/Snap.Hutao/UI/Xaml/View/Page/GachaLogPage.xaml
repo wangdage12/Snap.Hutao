@@ -22,7 +22,7 @@
     mc:Ignorable="d">
 
     <mxi:Interaction.Behaviors>
-        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}"/>
+        <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding LoadCommand}" ReloadOnMetadataChange="True"/>
     </mxi:Interaction.Behaviors>
 
     <Page.Resources>
@@ -395,6 +395,10 @@
                             Command="{Binding RemoveArchiveCommand}"
                             Icon="{shuxm:FontIcon Glyph=&#xE74D;}"
                             Label="{shuxm:ResourceString Name=ViewPageGachaLogRemoveArchiveAction}"/>
+                        <AppBarButton
+                            Command="{Binding HutaoCloudViewModel.OpenWebCommand}"
+                            Icon="{shuxm:FontIcon Glyph=&#xE774;}"
+                            Label="网页查看"/>
                     </CommandBar.SecondaryCommands>
                 </CommandBar>
             </Pivot.RightHeader>
@@ -435,7 +439,7 @@
                             MinItemWidth="320"
                             Spacing="16">
                             <mxi:Interaction.Behaviors>
-                                <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding WishCountdownViewModel.LoadCommand}"/>
+                                <shuxb:InvokeCommandOnLoadedBehavior Command="{Binding WishCountdownViewModel.LoadCommand}" ReloadOnMetadataChange="True"/>
                             </mxi:Interaction.Behaviors>
                             <shuxvs:CountdownCard Title="{shuxm:ResourceString Name=ViewPageGachaLogOrangeAvatarCountdown}" Countdowns="{Binding WishCountdownViewModel.WishCountdowns.OrangeAvatars}"/>
                             <shuxvs:CountdownCard Title="{shuxm:ResourceString Name=ViewPageGachaLogPurpleAvatarCountdown}" Countdowns="{Binding WishCountdownViewModel.WishCountdowns.PurpleAvatars}"/>

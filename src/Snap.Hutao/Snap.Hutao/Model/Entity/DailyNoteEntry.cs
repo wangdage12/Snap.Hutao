@@ -64,7 +64,7 @@ internal sealed partial class DailyNoteEntry : ObservableObject, IAppDbEntity
     public UserGameRole? UserGameRole { get; set; }
 
     [NotMapped]
-    public DailyNoteArchonQuestView? ArchonQuestView { get; set; }
+    public DailyNoteArchonQuestView? ArchonQuestView { get; set => SetProperty(ref field, value); }
 
     [NotMapped]
     public string RefreshTimeFormatted

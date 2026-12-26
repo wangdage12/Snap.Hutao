@@ -31,7 +31,7 @@ namespace Snap.Hutao.Service.Cultivation;
 [Service(ServiceLifetime.Singleton, typeof(ICultivationService))]
 internal sealed partial class CultivationService : ICultivationService
 {
-    private readonly ConcurrentDictionary<Guid, ObservableCollection<CultivateEntryView>> entryCollectionCache = [];
+    private readonly ConcurrentDictionary<Guid, (ImmutableArray<Material> Metadata, ObservableCollection<CultivateEntryView> View)> entryCollectionCache = [];
     private readonly AsyncLock entryCollectionLock = new();
     private readonly AsyncLock projectsLock = new();
 
@@ -58,9 +58,9 @@ internal sealed partial class CultivationService : ICultivationService
     {
         using (await entryCollectionLock.LockAsync().ConfigureAwait(false))
         {
-            if (entryCollectionCache.TryGetValue(cultivateProject.InnerId, out ObservableCollection<CultivateEntryView>? collection))
+            if (entryCollectionCache.TryGetValue(cultivateProject.InnerId, out var cached) && cached.Metadata == context.Materials)
             {
-                return collection;
+                return cached.View;
             }
 
             await taskContext.SwitchToBackgroundAsync();
@@ -112,7 +112,7 @@ internal sealed partial class CultivationService : ICultivationService
             }
 
             ObservableCollection<CultivateEntryView> result = resultEntries.SortByDescending(e => e.IsToday).ToObservableCollection();
-            entryCollectionCache.TryAdd(cultivateProject.InnerId, result);
+            entryCollectionCache[cultivateProject.InnerId] = (context.Materials, result);
             return result;
         }
     }

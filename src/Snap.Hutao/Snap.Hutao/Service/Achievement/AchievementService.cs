@@ -19,7 +19,7 @@ namespace Snap.Hutao.Service.Achievement;
 internal sealed partial class AchievementService : IAchievementService
 {
     private readonly ConcurrentDictionary<Guid, Lock> viewCollectionLocks = [];
-    private readonly ConcurrentDictionary<Guid, IAdvancedCollectionView<AchievementView>> viewCollectionCache = [];
+    private readonly ConcurrentDictionary<Guid, (ImmutableArray<Model.Metadata.Achievement.Achievement> Metadata, IAdvancedCollectionView<AchievementView> View)> viewCollectionCache = [];
     private readonly AsyncLockValue<IAdvancedDbCollectionView<AchievementArchive>> archives = new();
 
     private readonly AchievementRepositoryOperation achievementRepositoryOperation;
@@ -43,9 +43,9 @@ internal sealed partial class AchievementService : IAchievementService
         Guid innerId = archive.InnerId;
         lock (viewCollectionLocks.GetOrAdd(innerId, _ => new()))
         {
-            if (viewCollectionCache.TryGetValue(innerId, out IAdvancedCollectionView<AchievementView>? viewCollection))
+            if (viewCollectionCache.TryGetValue(innerId, out var cached) && cached.Metadata == context.Achievements)
             {
-                return viewCollection;
+                return cached.View;
             }
 
             FrozenDictionary<AchievementId, EntityAchievement> entities = achievementRepository.GetAchievementMapByArchiveId(archive.InnerId);
@@ -56,7 +56,7 @@ internal sealed partial class AchievementService : IAchievementService
             }
 
             IAdvancedCollectionView<AchievementView> collection = results.ToArray().AsAdvancedCollectionView();
-            viewCollectionCache.TryAdd(innerId, collection);
+            viewCollectionCache[innerId] = (context.Achievements, collection);
             return collection;
         }
     }
@@ -158,5 +158,28 @@ internal sealed partial class AchievementService : IAchievementService
             Info = UIAFInfo.CreateForExport(),
             List = entities.SelectAsArray(UIAFItem.From),
         };
+    }
+
+    public async ValueTask<AchievementArchive> RestoreCloudArchiveAsync(string name, ImmutableArray<UIAFItem> items)
+    {
+        IAdvancedDbCollectionView<AchievementArchive> collection = await GetArchiveCollectionAsync().ConfigureAwait(false);
+        using (await archives.LockAsync().ConfigureAwait(false))
+        {
+            await taskContext.SwitchToMainThreadAsync();
+            AchievementArchive? existing = collection.Source.FirstOrDefault(archive => archive.Name == name);
+            AchievementArchive archive = existing ?? AchievementArchive.Create(name);
+
+            await taskContext.SwitchToBackgroundAsync();
+            achievementRepositoryOperation.RestoreCloudArchive(archive, items, existing is null);
+            viewCollectionCache.TryRemove(archive.InnerId, out _);
+
+            if (existing is null)
+            {
+                await taskContext.SwitchToMainThreadAsync();
+                collection.Add(archive);
+            }
+
+            return archive;
+        }
     }
 }

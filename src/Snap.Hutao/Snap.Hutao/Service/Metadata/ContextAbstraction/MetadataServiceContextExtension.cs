@@ -15,9 +15,15 @@ internal static class MetadataServiceContextExtension
 {
     extension(IMetadataService metadataService)
     {
+        public ValueTask<TContext> GetContextAsync<TContext>(CancellationToken token = default)
+            where TContext : IMetadataContext, new()
+        {
+            return metadataService.ReadConsistentAsync<TContext>(metadataService.BuildContextAsync<TContext>, token);
+        }
+
         [SuppressMessage("", "CA1502")]
         [SuppressMessage("", "CA1506")]
-        public async ValueTask<TContext> GetContextAsync<TContext>(CancellationToken token = default)
+        private async ValueTask<TContext> BuildContextAsync<TContext>(CancellationToken token)
             where TContext : IMetadataContext, new()
         {
             TContext context = new();

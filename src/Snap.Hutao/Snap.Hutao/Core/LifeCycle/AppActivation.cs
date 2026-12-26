@@ -4,6 +4,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppNotifications;
 using Snap.Hutao.Core.ExceptionService;
+using Snap.Hutao.Core.IO.Http;
 using Snap.Hutao.Core.LifeCycle.InterProcess;
 using Snap.Hutao.Core.Logging;
 using Snap.Hutao.Core.Setting;
@@ -254,7 +255,7 @@ internal sealed partial class AppActivation : IAppActivation, IAppActivationActi
     private async ValueTask ConfigureIpAddressAsync()
     {
         using IServiceScope scope = serviceProvider.CreateScope();
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        using CancellationTokenSource timeout = new(HutaoHosts.RequestBudget);
         await scope.ServiceProvider.GetRequiredService<SentryIpAddressEnricher>().ConfigureAsync(timeout.Token).ConfigureAwait(false);
     }
 

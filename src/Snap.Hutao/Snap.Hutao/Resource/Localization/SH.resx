@@ -2426,6 +2426,15 @@
   <data name="ViewPageAchievementImportFromEmbeddedYae" xml:space="preserve">
     <value>通过 Embedded Yae 从游戏内导入</value>
   </data>
+  <data name="ViewPageAchievementImportFromYae" xml:space="preserve">
+    <value>通过 Yae 导入成就</value>
+  </data>
+  <data name="ViewModelAchievementLaunchingYae" xml:space="preserve">
+    <value>正在下载并启动 Yae…</value>
+  </data>
+  <data name="ViewModelAchievementImportFromYaeOpenReleaseFailed" xml:space="preserve">
+    <value>无法打开 Yae 发布页。请在浏览器中打开 GitHub 上的 HolographicHat/Yae 发布页。</value>
+  </data>
   <data name="ViewPageAchievementImportFromFile" xml:space="preserve">
     <value>从 UIAF 文件导入</value>
   </data>
@@ -4184,5 +4193,92 @@
   </data>
   <data name="CoreStartupAnnouncementsUnavailable" xml:space="preserve">
     <value>暂时无法加载胡桃公告。</value>
+  </data>
+  <data name="ViewPageAchievementCloud" xml:space="preserve">
+    <value>云端</value>
+  </data>
+  <data name="ViewPageAchievementCloudUpload" xml:space="preserve">
+    <value>上传到云端</value>
+  </data>
+  <data name="ViewPageAchievementCloudSynchronize" xml:space="preserve">
+    <value>同步云端成就</value>
+  </data>
+  <data name="ViewPageAchievementCloudNoEntries" xml:space="preserve">
+    <value>云端没有成就存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudEntriesInvalid" xml:space="preserve">
+    <value>云端返回的成就存档列表格式无效，请稍后重试</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestore" xml:space="preserve">
+    <value>恢复此云端存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudDelete" xml:space="preserve">
+    <value>删除此云端存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreSuccess" xml:space="preserve">
+    <value>成就存档已从云端恢复</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteTitle" xml:space="preserve">
+    <value>删除云端成就存档</value>
+  </data>
+  <data name="ViewModelAchievementCloudDeleteContent" xml:space="preserve">
+    <value>确定要删除云端存档 {0} 吗？</value>
+  </data>
+  <data name="ViewPageAchievementCloudRestoreFromCloud" xml:space="preserve">
+    <value>从云端恢复存档</value>
+  </data>
+  <data name="ViewPageAchievementCloudExpiresAt" xml:space="preserve">
+    <value>成就云服务有效期至</value>
+  </data>
+  <data name="ViewModelAchievementCloudRestoreProgress" xml:space="preserve">
+    <value>正在从云端恢复成就存档</value>
+  </data>
+  <data name="ViewModelAchievementCloudSyncProgress" xml:space="preserve">
+    <value>正在同步云端成就</value>
+  </data>
+  <data name="VideoMigrationTitle" xml:space="preserve">
+    <value>迁移游戏过场动画</value>
+  </data>
+  <data name="VideoMigrationDescription" xml:space="preserve">
+    <value>将 VideoAssets 复制到其他分区，校验后在游戏目录创建链接并释放原分区空间。</value>
+  </data>
+  <data name="VideoMigrationInvalid" xml:space="preserve">
+    <value>请选择其他本地固定分区上的文件夹，所选位置不能已有 VideoAssets。</value>
+  </data>
+  <data name="VideoMigrationUnavailable" xml:space="preserve">
+    <value>找不到过场动画目录或目录类型不受支持：{0}</value>
+  </data>
+  <data name="VideoMigrationConfirm" xml:space="preserve">
+    <value>将过场动画迁移到 {0}？校验通过后将删除原文件并创建目录链接。迁移时请勿启动游戏，完成后请勿移动目标文件夹。</value>
+  </data>
+  <data name="VideoMigrationDone" xml:space="preserve">
+    <value>过场动画已迁移到 {0}。</value>
+  </data>
+  <data name="VideoMigrationBackup" xml:space="preserve">
+    <value>链接已建立，部分原文件未能清理，请检查 {0}。</value>
+  </data>
+  <data name="VideoMigrationSpace" xml:space="preserve">
+    <value>目标分区可用空间不足。</value>
+  </data>
+  <data name="VideoMigrationChanged" xml:space="preserve">
+    <value>源目录或链接发生变化，操作已停止。</value>
+  </data>
+  <data name="VideoRestoreTitle" xml:space="preserve">
+    <value>恢复游戏过场动画</value>
+  </data>
+  <data name="VideoRestoreDescription" xml:space="preserve">
+    <value>当前链接到 {0}。点击将文件恢复到游戏目录，保留原位置的文件。</value>
+  </data>
+  <data name="VideoRestoreUnavailable" xml:space="preserve">
+    <value>无法访问链接目标 {0}。请检查磁盘连接和目录权限后重试。</value>
+  </data>
+  <data name="VideoRestoreConfirm" xml:space="preserve">
+    <value>将过场动画从 {0} 复制回 {1}？校验成功后将移除链接，保留原位置的文件。恢复期间请勿启动游戏。</value>
+  </data>
+  <data name="VideoRestoreDone" xml:space="preserve">
+    <value>过场动画已恢复到游戏目录。原文件仍保留在 {0}。</value>
+  </data>
+  <data name="VideoRestoreBackup" xml:space="preserve">
+    <value>过场动画已恢复，旧链接未能清理，请检查 {0}。</value>
   </data>
 </root>

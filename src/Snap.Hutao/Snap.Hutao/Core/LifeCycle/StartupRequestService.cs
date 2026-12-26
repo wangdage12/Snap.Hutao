@@ -3,6 +3,7 @@
 
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml.Controls;
+using Snap.Hutao.Core.IO.Http;
 using Snap.Hutao.Service.Notification;
 
 namespace Snap.Hutao.Core.LifeCycle;
@@ -28,7 +29,7 @@ internal sealed partial class StartupRequestService
         async ValueTask<bool> TryRequestAsync(CancellationToken cancellationToken)
         {
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            timeout.CancelAfter(HutaoHosts.RequestBudget);
             try
             {
                 return await request(timeout.Token).ConfigureAwait(false);

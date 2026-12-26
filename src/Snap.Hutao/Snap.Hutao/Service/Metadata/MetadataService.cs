@@ -17,10 +17,13 @@ using System.Runtime.CompilerServices;
 
 namespace Snap.Hutao.Service.Metadata;
 
+internal sealed record MetadataUpdatedMessage(long Version);
+
 [Service(ServiceLifetime.Singleton, typeof(IMetadataService))]
-internal sealed partial class MetadataService : IMetadataService
+internal sealed partial class MetadataService : IMetadataService, IDisposable
 {
     private readonly TaskCompletionSource initializeCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly MemoryCache metadataCache = new(new MemoryCacheOptions());
     private readonly Lock startupFailureSyncRoot = new();
     private readonly AsyncLock initializationLock = new();
     private readonly AsyncLock metadataFilesLock = new();
@@ -43,9 +46,11 @@ internal sealed partial class MetadataService : IMetadataService
     [GeneratedConstructor]
     public partial MetadataService(IServiceProvider serviceProvider);
 
-    public partial IMemoryCache MemoryCache { get; }
+    public IMemoryCache MemoryCache => metadataCache;
 
     public long CacheVersion { get => Volatile.Read(ref cacheVersion); }
+
+    public void Dispose() => metadataCache.Dispose();
 
     public async ValueTask<bool> InitializeAsync()
     {
@@ -187,12 +192,18 @@ internal sealed partial class MetadataService : IMetadataService
 
                     if (changed)
                     {
-                        Interlocked.Increment(ref cacheVersion);
-                        foreach (MetadataFileStrategy strategy in MetadataFileStrategies.All)
+                        // Serialize with dictionary publication in StoreForVersion.
+                        lock (this)
                         {
-                            MemoryCache.Remove($"{nameof(MetadataService)}.Cache.{strategy.Name}");
+                            Interlocked.Increment(ref cacheVersion);
+                            metadataCache.Clear();
                         }
                     }
+                }
+
+                if (changed && (previous is not null || initializeCompletionSource.Task.IsCompleted))
+                {
+                    messenger.Send(new MetadataUpdatedMessage(CacheVersion));
                 }
 
                 CleanArchiveCache(updated, previous);

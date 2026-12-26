@@ -39,7 +39,8 @@ internal static partial class ServiceCollectionExtension
                             typedHandler.UseProxy = true;
                             typedHandler.Proxy = provider.GetRequiredService<HutaoWebProxy>();
                         })
-                        .AddHttpMessageHandler<RetryHttpHandler>();
+                        .AddHttpMessageHandler<RetryHttpHandler>()
+                        .AddHttpMessageHandler(() => new HutaoHostHandler(HutaoHosts.Shared));
                 })
                 .AddSingleton(sp => new HutaoWebProxy(sp.GetRequiredService<AppOptions>(), HttpProxyUsingSystemProxy.Instance))
                 .AddHttpClients();

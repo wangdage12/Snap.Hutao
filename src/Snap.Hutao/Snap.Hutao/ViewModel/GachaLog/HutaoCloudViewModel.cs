@@ -11,9 +11,12 @@ using Snap.Hutao.Service.Navigation;
 using Snap.Hutao.Service.Notification;
 using Snap.Hutao.UI.Xaml.View.Page;
 using Snap.Hutao.Web.Hutao.GachaLog;
+using Snap.Hutao.Web.Hutao;
+using Snap.Hutao.Web.Hutao.Response;
 using Snap.Hutao.Web.Response;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using Windows.System;
 
 namespace Snap.Hutao.ViewModel.GachaLog;
 
@@ -27,6 +30,7 @@ internal sealed partial class HutaoCloudViewModel : Abstraction.ViewModel
     private readonly HutaoUserOptions hutaoUserOptions;
     private readonly ITaskContext taskContext;
     private readonly IMessenger messenger;
+    private readonly IServiceProvider serviceProvider;
 
     [GeneratedConstructor]
     public partial HutaoCloudViewModel(IServiceProvider serviceProvider);
@@ -34,6 +38,26 @@ internal sealed partial class HutaoCloudViewModel : Abstraction.ViewModel
     public ObservableCollection<HutaoCloudEntryOperationViewModel>? UidOperations { get; set => SetProperty(ref field, value); }
 
     public partial HutaoUserOptions Options { get; }
+
+    [Command("OpenWebCommand")]
+    private async Task OpenWebAsync()
+    {
+        string? accessToken = await hutaoUserOptions.GetAccessTokenAsync(CancellationToken).ConfigureAwait(false);
+        if (accessToken is null)
+        {
+            return;
+        }
+
+        using IServiceScope scope = serviceProvider.CreateScope();
+        HutaoPassportClient passportClient = scope.ServiceProvider.GetRequiredService<HutaoPassportClient>();
+        HutaoResponse<WebLoginCode> response = await passportClient
+            .CreateWebLoginCodeAsync(accessToken, "gacha-log", CancellationToken)
+            .ConfigureAwait(false);
+        if (ResponseValidator.TryValidate(response, messenger, out WebLoginCode? result) && result is not null)
+        {
+            await Launcher.LaunchUriAsync(new Uri(result.Url));
+        }
+    }
 
     internal ICommand? RetrieveCommand { get; set; }
 

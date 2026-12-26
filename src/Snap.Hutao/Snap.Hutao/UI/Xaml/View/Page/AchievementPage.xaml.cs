@@ -17,4 +17,12 @@ internal sealed partial class AchievementPage : ScopedPage
     {
         InitializeDataContext<AchievementViewModel>();
     }
+
+    private void OnAchievementCloudOpening(object sender, object args)
+    {
+        if (DataContext is AchievementViewModel viewModel)
+        {
+            viewModel.AchievementCloudViewModel.LoadCommand.Execute(null);
+        }
+    }
 }

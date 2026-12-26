@@ -20,6 +20,8 @@ internal interface IAchievementService
 
     ValueTask<ImportResult> ImportFromUIAFAsync(EntityArchive archive, ImmutableArray<UIAFItem> array, ImportStrategyKind strategy);
 
+    ValueTask<EntityArchive> RestoreCloudArchiveAsync(string name, ImmutableArray<UIAFItem> items);
+
     ValueTask RemoveArchiveAsync(EntityArchive archive);
 
     void SaveAchievement(AchievementView achievement);

@@ -35,6 +35,11 @@ internal interface IHomaPassportEndpoints : IHomaRootAccess
         return $"{Root}/Passport/v2/Login";
     }
 
+    string PassportWebLoginCode()
+    {
+        return $"{Root}/Passport/v2/WebLoginCode";
+    }
+
     string PassportUserInfo()
     {
         return $"{Root}/Passport/v2/UserInfo";
